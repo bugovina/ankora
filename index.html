@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ankora Cavtat – šetnja kroz prep kuhinju i pekaru</title>
+<style>
+/* Isti raspored kao Volat: 3D preko cijelog ekrana; gore naslov i koordinate, dolje stajališta, desno dolje tlocrt s položajem. */
+:root {
+  --bg: #101317;
+  --panel: rgba(16, 19, 23, 0.78);
+  --line: rgba(200, 210, 220, 0.18);
+  --fg: #e8ecf0;
+  --muted: #9aa4ae;
+  --accent: #f2c14e;
+  --sans: "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#scena { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+.gore { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; pointer-events: none; }
+.kartica { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; backdrop-filter: blur(6px); pointer-events: auto; }
+.naslov { font-weight: 600; font-size: 15px; letter-spacing: 0.01em; }
+.podnaslov { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.koord { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.koord b { color: var(--fg); font-weight: 500; }
+.dolje { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: calc(max(16px, env(safe-area-inset-right, 0px)) + 180px); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
+button { font: 500 12.5px var(--sans); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer; backdrop-filter: blur(6px); }
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.ukljuceno { background: var(--accent); color: #1a1406; border-color: var(--accent); }
+#tlocrt { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); width: 160px; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+#upute { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8, 10, 13, 0.55); }
+#upute .kartica { max-width: 380px; margin: 0 16px; padding: 18px 20px; display: grid; gap: 10px; }
+#upute h1 { font-size: 18px; margin: 0; font-weight: 600; text-wrap: balance; }
+#upute p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+#upute dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+#upute dt { font-family: var(--mono); color: var(--accent); }
+#upute dd { margin: 0; }
+#upute button { justify-self: start; background: var(--accent); color: #1a1406; border-color: var(--accent); padding: 9px 16px; font-weight: 600; }
+#ucitavanje { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.oznaka { position: fixed; left: 0; top: 0; font-size: 12px; padding: 3px 8px; background: var(--panel); border: 1px solid var(--accent); border-radius: 4px; white-space: nowrap; pointer-events: none; transform: translate(-50%, -100%); }
+.oznaka::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 10px; background: var(--accent); }
+.oznaka.mjesto { border-color: #8fc4e8; font-weight: 600; font-size: 13px; }
+.oznaka.mjesto::after { background: #8fc4e8; height: 18px; }
+#palica { position: fixed; width: 110px; height: 110px; border-radius: 50%; border: 1px solid var(--line); background: rgba(16, 19, 23, 0.35); pointer-events: none; transform: translate(-50%, -50%); }
+#palica i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: var(--accent); opacity: 0.8; }
+[hidden] { display: none !important; }
+#upute dl.samo-mob { display: none; }
+@media (pointer: coarse) { #upute dl.samo-desk { display: none; } #upute dl.samo-mob { display: grid; } }
+@media (max-width: 560px) { .koord { display: none; } #tlocrt { width: 120px; } .dolje { right: calc(max(16px, env(safe-area-inset-right, 0px)) + 132px); } }
+</style>
+</head>
+<body>
+<canvas id="scena"></canvas>
+<div id="oznake"></div>
+<div id="palica" hidden><i></i></div>
+
+<div class="gore">
+  <div class="kartica">
+    <div class="naslov">Restoran Ankora Cavtat · prep kuhinja i pekara</div>
+    <div class="podnaslov">Raspored v3 (4.12.2026.) u zidovima prep.dwg v1.1 (7.12.2026.). Ostatak prizemlja iz skice; zidovi i otvori okvirni.</div>
+  </div>
+  <div class="kartica koord" id="koord">x <b>0</b> mm · y <b>0</b> mm</div>
+</div>
+
+<div class="dolje" id="stajalista"></div>
+<canvas id="tlocrt" width="320" height="440"></canvas>
+
+<div id="upute">
+  <div class="kartica">
+    <h1>Šetnja kroz kuhinju i pekaru</h1>
+    <p>Mjere su iz crteža opreme, visina pogleda 1,80 m. Kroz opremu i zidove se ne može proći.</p>
+    <dl class="samo-desk">
+      <dt>W A S D</dt><dd>hodanje (i strelice)</dd>
+      <dt>miš</dt><dd>okretanje pogleda</dd>
+      <dt>Shift</dt><dd>brže</dd>
+      <dt>Esc</dt><dd>oslobodi miš</dd>
+    </dl>
+    <dl class="samo-mob">
+      <dt>lijevo</dt><dd>povuci prstom za hodanje</dd>
+      <dt>desno</dt><dd>povuci prstom za okretanje</dd>
+    </dl>
+    <div id="ucitavanje">Učitavam model…</div>
+    <button id="kreni" type="button" disabled>Uđi</button>
+  </div>
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+"use strict";
+// Koordinate crteža (mm): x duž vanjskog zida prep kuhinje, y prema pekari. Three.js: X = x/1000, Y = visina, Z = -y/1000.
+const OZNAKE = [["11 · Hladnjak Alpfrigo CM 700 SSA", 850, 400.0, 2120.0], ["1 · Zamrzivač Alpfrigo CN 700 SSA", 1565, 400.0, 2120.0], ["14 · Rashladni stol sa sudoperom Dalmec PPCL704ANALFR", 3015, 350.0, 1120.0], ["17 · Hlađena nadgradnja Tefcold GVC33-120", 2813.0, 175, 1776.0], ["16 · Sous vide Besser Vacuum vacook 15 u GN 1/1 posudi 200 mm", 3610, 341, 1460.0], ["16 · Sous vide Besser Vacuum vacook 15 u GN 1/1 posudi 200 mm", 3955, 341, 1460.0], ["23 · Radni stol 700", 4460.0, 350.0, 1020.0], ["13 · Haubna perilica Winterhalter PT-M Energy", 5127.5, 413.5, 1635.0], ["12 · Radni stol 700", 5795.0, 350.0, 1020.0], ["18 · Kanta za otpad s pedalom 50 L Fusio IP0004", 5830, 305, 725.0], ["3 · Neutralni element s ladicom Kogast BM-T49/PR", 725, 2645.0, 1173.0], ["4 · Plinski štednjak Kogast PS-T49/P", 1325, 2623.0, 1920.0], ["4 · Plinski štednjak Kogast PS-T49/P", 2125, 2623.0, 1920.0], ["5 · Neutralni element s vratima Kogast BM-T89/V", 2925, 2646.0, 1169.0], ["6 · Stolno indukcijsko kuhalo Bartscher IK 35-1 TC SW", 2725, 2623, 1145.0], ["6 · Stolno indukcijsko kuhalo Bartscher IK 35-1 TC SW", 3125, 2623, 1145.0], ["2 · Šok hladnjak Dalmec PBSP056ACFR", 3755, 2578.0, 1072.9411764705883], ["7 · Konvektomat Rational iCombi Pro 6-1/1 G", 3755, 2561.0, 1824.0], ["8 · Kolica za GN posude Metalcarrelli 2071-F", 4405, 2773.0, 1880.0], ["21 · Radni stol 818", 5054.0, 2723.0, 1020.0], ["21 · Radni stol 700", 5818.0, 2723.0, 1020.0], ["15 · Vakumirka Besser Vacuum fusion 32", 5768, 2625.5, 1480.0], ["9 · Napa 4067 x 1100", 2566.499123785248, 2523, 570.0], ["19 · Podni slivnik", 5445, 1100, 230.0], ["19 · Podni slivnik", 2165, 1150, 230.0], ["37 · Hladna komora za minus -18/-20 °C", 12885.0, 1460.0, 2720.0], ["38 · Regal za hladnu komoru 1200 x 500 x 1900", 12430.0, 2485, 2020.0], ["38 · Regal za hladnu komoru 1200 x 500 x 1900", 12430.0, 435, 2020.0], ["38 · Regal za hladnu komoru 900 x 500 x 1900", 13490.0, 2485, 2020.0], ["38 · Regal za hladnu komoru 900 x 500 x 1900", 13490.0, 435, 2020.0], ["38 · Regal za hladnu komoru 1400 x 500 x 1900", 13690, 1460.0, 2020.0], ["39 · Isparivač za minus komoru", 13715, 1460.0, 2570.0], ["39 · Rashladni agregat", 13100, -317, 2570.0], ["26 · Komora za fermentaciju Friulinox gravity CPG11A-R290", 5776, 3635, 2210.0], ["35 · Radni stol 1200", 3533.0, 5775, 1020.0], ["27 · Rashladni stol Dalmec PPCT702ANALFR", 3533.0, 4536, 1125.8823529411766], ["29 · Postolje peći", 4948.0, 3624.0, 860.0], ["29 · Parno-konvekcijska peć Convotherm C4 et 6.10 ES", 4948.0, 3624.0, 1646.0], ["30 · Napa 1300 x 1100", 4840, 3873, 570.0], ["36 · Radni stol 1317.5", 3846.75, 3558.0, 1020.0], ["24 · Pekarski hladnjak Alpfrigo BKS 500", 5794.324381926684, 5471.0, 2120.0], ["25 · Pekarski zamrzivač Alpfrigo BLF 500", 5009.324381926684, 5471.0, 2120.0], ["28 · Podna planetarna mješalica Sigma Best Mix BM 80", 5439, 6425, 1610.0], ["34 · Podna planetarna mješalica Sigma Best Mix BM 40", 3723, 6730, 1475.0]];
+const PROSTORIJE = [["Hladnjača (minus)", 13722.8, 2655.5, 2300], ["Ulaz (garažna vrata)", 13830.7, 8064.6, 2300], ["Hladnjača (minus)", 13722.8, 2655.5, 2300], ["Ulaz (garažna vrata)", 13830.7, 8064.6, 2300], ["Pekara", 4939.2, 5844.0, 2300], ["Praona", 2051.7, 5757.1, 2300], ["Prep kuhinja", 3732.7, 2779.5, 2300], ["Prizemlje v1.1", 18412.7, 10550.9, 2300], ["Galerija (1. kat)", 2600, 5200, 5300], ["Stubište (procjena)", 8431.966349201077, 8026.044931200771, 2600]];
+const STAJALISTA = [["Hodnik, pred prep kuhinjom", [8200, 1500], [3000, 1500]], ["Prep: termika", [2400, 1450], [2400, 2700]], ["Prep: hladno", [1500, 1750], [1000, 0]], ["Prep: pranje", [5000, 1500], [5100, 300]], ["Prep: Rational i GN", [4300, 1500], [4000, 2700]], ["Pred pekarom", [8200, 4570], [4500, 4570]], ["Pekara: peć i pult", [5600, 4700], [6300, 3500]], ["Pekara: mikseri", [5000, 5800], [6500, 6500]], ["Pekara: stol s koritima", [4500, 5100], [3400, 5300]], ["Praona", [1300, 3800], [2900, 5600]], ["Pekara: kut uz peć", [4700, 4500], [3900, 3500], -0.45], ["Prep: neutral 21", [5000, 1900], [5300, 2900], -0.85], ["Pred hladnjačom", [10300, 1500], [13500, 1500]], ["Hladnjača", [11950, 1450], [13900, 1700], -0.15], ["Ulaz: garažna vrata", [12950, 5750], [14113, 7513], 0.05], ["Hodnik prema WC-u", [4300, 8100], [1000, 8300], -0.1], ["WC", [2600, 7950], [600, 8300], -0.3], ["Hodnik: dvostruka visina", [13000, 4000], [5000, 6000], 0.2], ["Galerija (1. kat)", [3000, 4600, 3000], [9000, 4600], -0.2], ["Galerija: pogled na hodnik", [5600, 2600, 3000], [12000, 4500], -0.35], ["Stubište: dolje", [11366, 8652], [6378, 7588], 0.15], ["Stubište: gore", [5694, 7442, 3000], [10486, 8464], -0.45]];
+const BOJE = {"inox": [12830668, 0.55, 0.42], "pod": [9145740, 0.0, 0.8], "pod_ostalo": [10131088, 0.0, 0.85], "zid": [15000284, 0.0, 0.85], "zid_ostalo": [13617856, 0.0, 0.9], "strop": [15790318, 0.0, 0.95], "staklo": [2765112, 0.2, 0.08], "crna": [1907999, 0.0, 0.5], "bijela": [15658993, 0.0, 0.35], "siva": [7369592, 0.2, 0.5], "tamno": [3816254, 0.1, 0.5], "crvena": [12593180, 0.0, 0.4], "plava": [3112920, 0.0, 0.25], "perilica": [12567496, 0.55, 0.45], "vrata": [9071178, 0.0, 0.6], "okvir": [14276303, 0.0, 0.5], "pvc": [14674158, 0.0, 0.2], "pod_kat": [10721932, 0.0, 0.8], "stepenice": [12104876, 0.0, 0.9], "gaziste": [7235164, 0.0, 0.7], "prozor": [12375782, 0.1, 0.05], "garaza": [14080218, 0.3, 0.45], "ogledalo": [14673642, 1.0, 0.04], "aci3": [4235328, 0.0, 0.5], "aci2": [15257664, 0.0, 0.5], "aci30": [16744192, 0.0, 0.5], "aci52": [10855680, 0.0, 0.5], "aci254": [11580085, 0.0, 0.5], "aci178": [38, 0.0, 0.5], "aci32": [10834432, 0.0, 0.5]};
+const ROLO = [];
+const KAT = {"gal": [[223, -249], [223, -249], [223, -249], [223, -249], [223, -248], [223, -248], [223, -248], [223, -248], [222, -247], [222, -247], [222, -247], [222, -247], [222, -245], [222, -245], [222, -245], [222, -245], [273, 3074], [273, 3074], [273, 3076], [273, 3076], [273, 3222], [273, 3222], [273, 3222], [273, 3222], [273, 3224], [273, 3224], [273, 3224], [273, 3224], [273, 3225], [273, 3225], [274, 3225], [274, 3225], [274, 3226], [274, 3226], [276, 3229], [276, 3229], [276, 3230], [276, 3230], [277, 3230], [277, 3230], [277, 3230], [277, 3230], [277, 3231], [277, 3231], [278, 3231], [278, 3231], [278, 3231], [278, 3231], [279, 3231], [279, 3231], [279, 3232], [279, 3232], [280, 3232], [280, 3232], [281, 3232], [281, 3232], [281, 3232], [281, 3232], [450, 3229], [450, 3229], [458, 3229], [458, 3229], [466, 3230], [466, 3231], [474, 3232], [474, 3232], [481, 3235], [481, 3235], [488, 3238], [488, 3238], [495, 3242], [495, 3242], [501, 3247], [501, 3247], [507, 3252], [507, 3252], [513, 3257], [513, 3258], [517, 3264], [517, 3264], [522, 3270], [522, 3270], [525, 3277], [525, 3278], [528, 3285], [528, 3285], [530, 3292], [530, 3292], [531, 3300], [531, 3300], [532, 3308], [532, 3308], [577, 6277], [577, 6278], [605, 7208], [654, 8807], [710, 10651], [710, 10651], [710, 10653], [710, 10653], [710, 10653], [712, 10652], [712, 10652], [2869, 9656], [2869, 9656], [2870, 9655], [2870, 9655], [6234, 8160], [6234, 8160], [6242, 8157], [6242, 8157], [6250, 8155], [6250, 8155], [6258, 8154], [6258, 8154], [6258, 8154], [6258, 8150], [6258, 8150], [6258, 8150], [6274, 8077], [6483, 7099], [6483, 7099], [6483, 7099], [6340, 7099], [6340, 7099], [6340, 7099], [6340, 7099], [6340, 7099], [6340, 7099], [6340, 7099], [6340, 7098], [6340, 7098], [6340, 7098], [6340, 7098], [6340, 7098], [6339, 7098], [6339, 7098], [6339, 7098], [6339, 7098], [6339, 7098], [6339, 7098], [6344, 7038], [6344, 7038], [6323, 0], [6323, 0], [6323, -255], [6323, -255], [6323, -255], [6322, -255], [6322, -255], [6322, -255], [6322, -255], [232, -255], [232, -255], [232, -255], [232, -255], [230, -255], [230, -255], [230, -255], [230, -255], [229, -255], [229, -255], [229, -254], [229, -254], [229, -254], [228, -254], [228, -254], [228, -254], [228, -254], [228, -254], [226, -252], [226, -252], [226, -252], [225, -251], [224, -249], [224, -249]], "h": 3.0, "stub": {"o": [6273.856321787405, 8076.652337541751], "u": [0.9779688327766523, 0.2087509571654035], "n": [0.2087509571654035, -0.9779688327766523], "L": 4200.0, "W": 1000.0, "slob": 1218.0000000000002}};
+const OKVIR = [-1277.776536291064, -1755.0, 17208.47451209012, 12152.86018425435];
+const SVJETLA = [[1500, 1500], [4500, 1500], [4200, 4300], [6000, 5800], [9500, 2000], [9500, 6500], [13000, 6000], [1800, 4400], [1500, 8000], [3500, 8800], [2500, 2500, 5000], [2500, 7000, 5000], [5000, 5000, 5000], [9000, 4500, 5000], [13000, 7500, 5000]];
+const OKO = 1.80, R = 0.22, BRZINA = 1.4;
+const BEZ_SUDARA = new Set(["pod", "pod_ostalo", "pod_kat", "strop", "pvc", "stepenice", "gaziste"]);
+const RUBOVI = new Set(["inox", "perilica", "siva", "tamno", "crna", "bijela"]);
+
+if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+const platno = document.getElementById("scena");
+const renderer = new THREE.WebGLRenderer({ canvas: platno, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.autoClear = false;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101317);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const okolina = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+scene.environment = okolina;
+scene.add(new THREE.HemisphereLight(0xfffaf0, 0x50545a, 0.55));
+for (const [x, y, z] of SVJETLA) {
+  const s = new THREE.PointLight(0xfff4e6, 0.55, 8, 1.5);
+  s.position.set(x / 1000, (z || 2600) / 1000, -y / 1000);
+  scene.add(s);
+}
+// stropna rasvjeta kao jedno "sunce" odozgo (strop ne baca sjenu): meke sjene ispod stolova i uređaja
+const [OX0, OY0, OX1, OY1] = OKVIR;
+const sred = new THREE.Vector3((OX0 + OX1) / 2000, 0, -(OY0 + OY1) / 2000);
+const gornje = new THREE.DirectionalLight(0xffffff, 1.1);
+gornje.position.set(sred.x + 3, 12, sred.z + 2);
+gornje.target.position.copy(sred);
+gornje.castShadow = true;
+gornje.shadow.mapSize.set(4096, 4096);
+const pol = Math.max(OX1 - OX0, OY1 - OY0) / 2000 + 1;
+Object.assign(gornje.shadow.camera, { left: -pol, right: pol, top: pol, bottom: -pol, near: 1, far: 30 });
+gornje.shadow.bias = -0.0005;
+scene.add(gornje, gornje.target);
+
+const camera = new THREE.PerspectiveCamera(70, 1, 0.03, 200);
+camera.rotation.order = "YXZ";
+let yaw = 0, pitch = 0;
+
+// ---- razine: prizemlje (pod 0) i galerija (pod KH); stubište je kosina između njih (s = od vrha prema dnu, n = od zida prema hodniku)
+const KH = KAT.h, ST = KAT.stub, SL = ST.L / 1000, SW = ST.W / 1000;
+let pod = 0, naStub = false;
+function stubSN(x, z) {
+  const X = x * 1000 - ST.o[0], Y = -z * 1000 - ST.o[1];
+  return [(X * ST.u[0] + Y * ST.u[1]) / 1000, (X * ST.n[0] + Y * ST.n[1]) / 1000];
+}
+function razina() { return pod > KH / 2 ? 1 : 0; }
+function pokusaj(x, z) {                          // visina poda na (x, z) i je li to stubište; null = ne može se
+  const [s, n] = stubSN(x, z);
+  if (s >= 0 && s <= SL && n >= 0 && n <= SW && (naStub || (pod < 0.3 && s > SL - 0.45) || (pod > KH - 0.3 && s < 0.45))) {
+    if (n < R || n > SW - R) return null;
+    return { h: KH * (1 - s / SL), st: true };
+  }
+  if (naStub) {
+    if (s > SL) return slobodno(x, z, 0) ? { h: 0, st: false } : null;
+    if (s < 0) return slobodno(x, z, 1) ? { h: KH, st: false } : null;
+    return null;
+  }
+  return slobodno(x, z) ? { h: pod, st: false } : null;
+}
+function postavi(poz, meta, nagib) {
+  pod = (poz[2] || 0) / 1000; naStub = false;
+  camera.position.set(poz[0] / 1000, pod + OKO, -poz[1] / 1000);
+  const dx = meta[0] / 1000 - camera.position.x, dz = -meta[1] / 1000 - camera.position.z;
+  yaw = Math.atan2(-dx, -dz);
+  pitch = typeof nagib === "number" ? nagib : -0.12;
+  oslobodi();
+}
+function oslobodi() {
+  if (!ucitano) return;
+  const p = camera.position;
+  if (slobodno(p.x, p.z)) return;
+  for (let r = KOR; r < 2; r += KOR) for (let a = 0; a < 6.283; a += 0.2) {
+    const x = p.x + r * Math.cos(a), z = p.z + r * Math.sin(a);
+    if (slobodno(x, z)) { p.x = x; p.z = z; return; }
+  }
+}
+let ucitano = false;
+
+// ---- tava u ruci (posebna scena, crta se zadnja preko svega, da ne ulazi u zidove i opremu)
+const ruka = new THREE.Scene();
+ruka.environment = okolina;
+ruka.add(new THREE.HemisphereLight(0xfffaf0, 0x50545a, 0.8));
+const rSvj = new THREE.DirectionalLight(0xffffff, 1.2); rSvj.position.set(0.5, 1, 0.6); ruka.add(rSvj);
+const tava = new THREE.Group();
+(function napraviTavu() {
+  const tijelo = new THREE.MeshStandardMaterial({ color: 0x3a3b3f, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide });
+  const premaz = new THREE.MeshStandardMaterial({ color: 0x18181a, metalness: 0.1, roughness: 0.55 });
+  const drska = new THREE.MeshStandardMaterial({ color: 0x141414, metalness: 0, roughness: 0.6 });
+  const inox = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, metalness: 0.9, roughness: 0.25 });
+  const prof = [[0, 0], [0.112, 0], [0.126, 0.008], [0.142, 0.048], [0.146, 0.05], [0.138, 0.05], [0.122, 0.012], [0.11, 0.005], [0, 0.005]]
+    .map(([r, y]) => new THREE.Vector2(r, y));
+  tava.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 48), tijelo));
+  const dno = new THREE.Mesh(new THREE.CircleGeometry(0.112, 48), premaz);
+  dno.rotation.x = -Math.PI / 2; dno.position.y = 0.0056; tava.add(dno);
+  const d = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.2, 16), drska);
+  d.rotation.x = Math.PI / 2 - 0.18; d.position.set(0, 0.06, 0.245); tava.add(d);
+  const nosac = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.06), inox);
+  nosac.position.set(0, 0.045, 0.155); nosac.rotation.x = -0.25; tava.add(nosac);
+  // jaje
+  const jaje = new THREE.Group();
+  const bjel = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshStandardMaterial({ color: 0xf7f5ee, roughness: 0.4 }));
+  bjel.scale.set(0.058, 0.006, 0.05); jaje.add(bjel);
+  const zum = new THREE.Mesh(new THREE.SphereGeometry(0.02, 20, 12), new THREE.MeshStandardMaterial({ color: 0xf2a516, roughness: 0.25 }));
+  zum.scale.y = 0.6; zum.position.set(0.008, 0.007, -0.004); jaje.add(zum);
+  jaje.position.set(-0.01, 0.012, -0.01);
+  tava.add(jaje);
+  tava.userData.jaje = jaje;
+})();
+ruka.add(tava);
+let tavaVidljiva = false, bacanje = -1, faza = 0;
+function baci() { if (bacanje < 0 && tavaVidljiva) bacanje = 0; }
+function azurirajTavu(dt, hoda) {
+  faza += dt * (hoda ? 9 : 1.5);
+  const a = hoda ? 1 : 0.25;
+  const off = new THREE.Vector3(0.27 + Math.sin(faza * 0.5) * 0.008 * a, -0.4 + Math.abs(Math.sin(faza * 0.5)) * 0.012 * a, -0.62);
+  let nagib = 0;
+  const jaje = tava.userData.jaje;
+  jaje.position.y = 0.012; jaje.rotation.set(0, 0, 0);
+  if (bacanje >= 0) {
+    bacanje += dt / 0.75;
+    const t = Math.min(1, bacanje);
+    nagib = Math.sin(Math.min(1, t * 4) * Math.PI) * -0.25;
+    jaje.position.y = 0.012 + Math.sin(t * Math.PI) * 0.32;
+    jaje.rotation.x = t * Math.PI * 2;
+    if (bacanje >= 1) bacanje = -1;
+  }
+  tava.position.copy(off).applyQuaternion(camera.quaternion).add(camera.position);
+  tava.quaternion.copy(camera.quaternion);
+  tava.rotateY(-0.55); tava.rotateX(0.38 + nagib); tava.scale.setScalar(0.85);
+}
+
+// ---- tlocrt zauzeća (5 cm) za sudare: točke po trokutima između 0,1 i 1,9 m visine
+const KOR = 0.05, X0 = OX0 / 1000, Z0 = -OY1 / 1000;
+const NX = Math.ceil((OX1 - OX0) / 1000 / KOR), NZ = Math.ceil((OY1 - OY0) / 1000 / KOR);
+const zauzeto = [new Uint8Array(NX * NZ), new Uint8Array(NX * NZ)];   // prizemlje (0,1-1,9 m) i galerija (KH + 0,1 ... KH + 1,9)
+const zidno = new Uint8Array(NX * NZ);          // samo zidovi: za skrivanje oznaka iza zida
+let cilj = null;
+function oznaci(x, z, lv) {
+  const i = Math.floor((x - X0) / KOR), j = Math.floor((z - Z0) / KOR);
+  if (i >= 0 && j >= 0 && i < NX && j < NZ) (cilj || zauzeto[lv])[j * NX + i] = 1;
+}
+function izaZida(a, b) {                          // ima li zida između kamere i oznake (tlocrtno, zadnjih 0,3 m se ne gleda)
+  const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), n = Math.floor((l - 0.3) / (KOR * 0.5));
+  for (let k = 1; k < n; k++) {
+    const x = a.x + dx * k / n * (l - 0.3) / l, z = a.z + dz * k / n * (l - 0.3) / l;
+    const i = Math.floor((x - X0) / KOR), j = Math.floor((z - Z0) / KOR);
+    if (i >= 0 && j >= 0 && i < NX && j < NZ && zidno[j * NX + i]) return true;
+  }
+  return false;
+}
+function rasteriziraj(mesh) {
+  const g = mesh.geometry, pos = g.attributes.position, idx = g.index;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
+  const n = idx ? idx.count : pos.count;
+  for (let t = 0; t < n; t += 3) {
+    const ia = idx ? idx.getX(t) : t, ib = idx ? idx.getX(t + 1) : t + 1, ic = idx ? idx.getX(t + 2) : t + 2;
+    a.fromBufferAttribute(pos, ia).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(pos, ib).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(pos, ic).applyMatrix4(mesh.matrixWorld);
+    if (Math.max(a.y, b.y, c.y) < 0.1 || Math.min(a.y, b.y, c.y) > KH + 1.9) continue;
+    const m = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+    const k = Math.max(1, Math.ceil(m / (KOR * 0.7)));
+    for (let u = 0; u <= k; u++) for (let v = 0; v <= k - u; v++) {
+      const w = k - u - v;
+      p.set((a.x * u + b.x * v + c.x * w) / k, (a.y * u + b.y * v + c.y * w) / k, (a.z * u + b.z * v + c.z * w) / k);
+      if (p.y >= 0.1 && p.y <= 1.9) oznaci(p.x, p.z, 0);
+      if (p.y >= KH + 0.1 && p.y <= KH + 1.9) oznaci(p.x, p.z, 1);
+    }
+  }
+}
+function slobodno(x, z, lv) {
+  if (lv === undefined) lv = razina();
+  for (const r of roloObj) if (r.stanje < 0.75 && x > r.x0 - R && x < r.x1 + R && z > r.z0 - R && z < r.z1 + R) return false;
+  if (lv === 0) { const [s, n] = stubSN(x, z); if (s > ST.slob / 1000 && s < SL - 0.4 && n > -R && n < SW + R) return false; }   // ispod nižih gazišta se ne prolazi
+  const zz = zauzeto[lv];
+  const r = Math.ceil(R / KOR);
+  const ci = Math.floor((x - X0) / KOR), cj = Math.floor((z - Z0) / KOR);
+  for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+    if (i < 0 || j < 0 || i >= NX || j >= NZ) return false;
+    const dx = (i + 0.5) * KOR + X0 - x, dz = (j + 0.5) * KOR + Z0 - z;
+    if (dx * dx + dz * dz <= R * R && zz[j * NX + i]) return false;
+  }
+  return true;
+}
+
+// ---- tlocrt u kutu
+const tl = document.getElementById("tlocrt"), tc = tl.getContext("2d");
+const tlPozadina = document.createElement("canvas");
+let pozRazina = -1;
+function nacrtajPozadinu() {
+  pozRazina = razina();
+  const zauz = zauzeto[pozRazina];
+  tlPozadina.width = NX; tlPozadina.height = NZ;
+  const c = tlPozadina.getContext("2d");
+  const img = c.createImageData(NX, NZ);
+  for (let k = 0; k < NX * NZ; k++) if (zauz[k]) { img.data[4 * k] = 200; img.data[4 * k + 1] = 210; img.data[4 * k + 2] = 220; img.data[4 * k + 3] = 170; }
+  c.putImageData(img, 0, 0);
+}
+function nacrtajTlocrt() {
+  if (razina() !== pozRazina) nacrtajPozadinu();
+  tc.clearRect(0, 0, tl.width, tl.height);
+  const ci = (camera.position.x - X0) / KOR, cj = (camera.position.z - Z0) / KOR;
+  tc.drawImage(tlPozadina, ci - tl.width / 2, cj - tl.height / 2, tl.width, tl.height, 0, 0, tl.width, tl.height);
+  tc.save();
+  tc.translate(tl.width / 2, tl.height / 2);
+  tc.rotate(-yaw);
+  tc.fillStyle = "rgba(242,193,78,0.25)";
+  tc.beginPath(); tc.moveTo(0, 0); tc.arc(0, 0, 46, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); tc.closePath(); tc.fill();
+  tc.fillStyle = "#f2c14e";
+  tc.beginPath(); tc.moveTo(0, -10); tc.lineTo(7, 7); tc.lineTo(-7, 7); tc.closePath(); tc.fill();
+  tc.restore();
+}
+
+// ---- oznake (oprema: blizu; prostorije: do 12 m)
+const oznakeEl = document.getElementById("oznake");
+function novaOznaka([t, x, y, z], mjesto) {
+  const d = document.createElement("div");
+  d.className = mjesto ? "oznaka mjesto" : "oznaka"; d.textContent = t; d.hidden = true;
+  oznakeEl.appendChild(d);
+  return { el: d, p: new THREE.Vector3(x / 1000, z / 1000, -y / 1000), dmax: mjesto ? 12 : 3.6 };
+}
+const oznakeObj = [...OZNAKE.map((o) => novaOznaka(o, false)), ...PROSTORIJE.map((o) => novaOznaka(o, true))];
+let prikaziOznake = true;
+const tmp = new THREE.Vector3();
+function azurirajOznake() {
+  const w = platno.clientWidth, h = platno.clientHeight;
+  for (const o of oznakeObj) {
+    const d = camera.position.distanceTo(o.p);
+    tmp.copy(o.p).project(camera);
+    const vidljivo = prikaziOznake && d < o.dmax && tmp.z < 1 && Math.abs(tmp.x) < 0.95 && Math.abs(tmp.y) < 0.9 && !izaZida(camera.position, o.p);
+    o.el.hidden = !vidljivo;
+    if (vidljivo) o.el.style.transform = `translate(${(tmp.x + 1) / 2 * w}px, ${(1 - tmp.y) / 2 * h - 10}px) translate(-50%, -100%)`;
+  }
+}
+
+// ---- stajališta i gumbi
+const stDiv = document.getElementById("stajalista");
+for (const [ime, poz, meta, nagib] of STAJALISTA) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = ime;
+  b.addEventListener("click", (e) => { e.stopPropagation(); postavi(poz, meta, nagib); });
+  stDiv.appendChild(b);
+}
+function prekidac(tekst, uklj, fn) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = tekst; b.className = uklj ? "ukljuceno" : "";
+  b.addEventListener("click", (e) => { e.stopPropagation(); b.classList.toggle("ukljuceno", fn()); });
+  stDiv.appendChild(b);
+  return b;
+}
+prekidac("Oznake", true, () => (prikaziOznake = !prikaziOznake));
+// ---- rolo vrata (zavjesa se skuplja prema kutiji valjka iznad otvora); zatvorena su zapreka pri hodanju
+const roloObj = [];
+let roloCilj = 0;                                    // 0 = zatvoreno, 1 = otvoreno
+if (typeof ROLO !== "undefined" && ROLO.length) prekidac("Rolo vrata", false, () => { roloCilj = roloCilj ? 0 : 1; return !!roloCilj; });
+function roloOtvoren() { return roloObj.length ? roloObj[0].stanje : 1; }
+for (const b of stDiv.querySelectorAll("button")) b.addEventListener("pointerdown", (e) => e.stopPropagation());
+postavi(STAJALISTA[0][1], STAJALISTA[0][2]);
+
+// ---- učitavanje modela
+const ucit = document.getElementById("ucitavanje"), kreni = document.getElementById("kreni");
+function naModel(gltf) {
+  scene.add(gltf.scene);
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const ime = (o.material && o.material.name) || "inox";
+    let m;
+    if (ime === "prozor") m = new THREE.MeshStandardMaterial({ color: 0xcfe4f0, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
+    else if (ime === "pvc") m = new THREE.MeshStandardMaterial({ color: 0xcfe0ea, metalness: 0.0, roughness: 0.15, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
+    else if (ime === "staklo") m = new THREE.MeshStandardMaterial({ color: 0x2a3138, metalness: 0.2, roughness: 0.08, envMapIntensity: 1.0, side: THREE.DoubleSide });
+    else {
+      const [c, me, ro] = BOJE[ime] || [0x9aa0a6, 0, 0.5];
+      m = new THREE.MeshStandardMaterial({ color: c, metalness: me, roughness: ro, envMapIntensity: me > 0.3 ? 0.9 : 0.4, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    }
+    o.material = m;
+    o.castShadow = ime !== "strop" && ime !== "pod_kat" && ime !== "prozor"; o.receiveShadow = ime !== "strop";
+    if (RUBOVI.has(ime)) {
+      const r = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 25), new THREE.LineBasicMaterial({ color: 0x2a2e33, transparent: true, opacity: 0.5 }));
+      r.matrixAutoUpdate = false; r.matrix.copy(o.matrixWorld);
+      scene.add(r);
+    }
+    if (ime.startsWith("rolo")) { const d = ROLO.find((q) => q.ime === ime); if (d) roloObj.push({ mesh: o, vrh: d.vrh, x0: d.rect[0] / 1000, x1: d.rect[1] / 1000, z0: -d.rect[3] / 1000, z1: -d.rect[2] / 1000, stanje: 0 }); }
+    else if (!BEZ_SUDARA.has(ime)) rasteriziraj(o);
+    if (ime === "zid" || ime === "zid_ostalo") { cilj = zidno; rasteriziraj(o); cilj = null; }
+  });
+  // galerija: izvan ploče galerije (i stubišta) se na katu ne može
+  const gp = KAT.gal.map(([x, y]) => [x / 1000, -y / 1000]);
+  const uGal = (x, z) => { let u = false; for (let i = 0, j = gp.length - 1; i < gp.length; j = i++) { const [xi, zi] = gp[i], [xj, zj] = gp[j];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) u = !u; } return u; };
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const x = X0 + (i + 0.5) * KOR, z = Z0 + (j + 0.5) * KOR;
+    if (uGal(x, z)) continue;
+    const [s, n] = stubSN(x, z);
+    if (s >= -0.05 && s <= SL && n >= 0 && n <= SW) continue;
+    zauzeto[1][j * NX + i] = 1;
+  }
+  nacrtajPozadinu();
+  ucitano = true;
+  oslobodi();
+  ucit.textContent = "Model učitan.";
+  kreni.disabled = false;
+  if (location.hash.startsWith("#test")) testProhodnosti();
+  const h = parseInt(location.hash.slice(1), 10);           // #3 = odmah na 3. stajalište (poveznica, provjera)
+  if (h >= 1 && h <= STAJALISTA.length) { upute.hidden = true; postavi(STAJALISTA[h - 1][1], STAJALISTA[h - 1][2], STAJALISTA[h - 1][3]); }
+}
+// provjera (adresa #test): pretraga po rasteru prizemlja od hodnika do ciljeva + hod uz stubište; rezultat u <body data-test>
+function testProhodnosti() {
+  const idx = (x, z) => [Math.floor((x - X0) / KOR), Math.floor((z - Z0) / KOR)];
+  const [si, sj] = idx(8.2, -1.5);
+  const vidjen = new Uint8Array(NX * NZ), red = [[si, sj]]; vidjen[sj * NX + si] = 1;
+  pod = 0; naStub = false;
+  while (red.length) {
+    const [i, j] = red.pop();
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= NX || b >= NZ || vidjen[b * NX + a]) continue;
+      vidjen[b * NX + a] = 1;
+      if (slobodno(X0 + (a + 0.5) * KOR, Z0 + (b + 0.5) * KOR, 0)) red.push([a, b]); else vidjen[b * NX + a] = 2;
+    }
+  }
+  const dosegnut = (x, y) => { const [i, j] = idx(x / 1000, -y / 1000); let n = 0, sl = 0;
+    for (let b = j - 10; b <= j + 10; b++) for (let a = i - 10; a <= i + 10; a++) { if (vidjen[b * NX + a] === 1) n++; if (slobodno((a + 0.5) * KOR + X0, (b + 0.5) * KOR + Z0, 0)) sl++; }
+    return n + "/" + sl; };
+  const r = {};
+  for (const [ime, x, y] of [["WC jug", 1500, 7700], ["WC sjever", 1500, 9300], ["hodnik WC", 4000, 8300], ["garaza", 13500, 7400],
+                             ["dno stubista", ST.o[0] + ST.L + 600, ST.o[1] + ST.W / 2], ["pekara", 5000, 5800], ["praona", 1300, 3800],
+                             ["ispod stubista", ST.o[0] + ST.u[0] * 500 + ST.n[0] * 500, ST.o[1] + ST.u[1] * 500 + ST.n[1] * 500], ["predprostor", 12300, 7000]]) r[ime] = dosegnut(x, y);
+  // hod uz stubište od dna do vrha pa na galeriju
+  pod = 0; naStub = false;
+  let x = (ST.o[0] + ST.L + 500) / 1000, z = -(ST.o[1] + ST.W / 2) / 1000, ok = true;
+  for (let k = 0; k < 300 && ok; k++) {
+    const nx = x - 0.03 * ST.u[0], nz = z + 0.03 * ST.u[1];
+    const q = pokusaj(nx, nz);
+    if (!q) { ok = false; break; }
+    x = nx; z = nz; pod = q.h; naStub = q.st;
+    if (pod >= KH && !naStub && stubSN(x, z)[0] < -0.8) break;
+  }
+  r.stubiste_gore = ok && pod >= KH - 0.01;
+  r.galerija = r.stubiste_gore && !!pokusaj(x - 1.0, z) ;
+  let karta = [];
+  for (let y = 10600; y >= 2800; y -= 50) { let red_ = ""; for (let x = 0; x <= 7000; x += 50) { const [i, j] = idx(x / 1000, -y / 1000);
+    red_ += zauzeto[0][j * NX + i] ? "#" : vidjen[j * NX + i] === 1 ? "." : " "; } karta.push(red_); }
+  r.karta = karta;
+  document.body.dataset.test = JSON.stringify(r);
+  pod = 0; naStub = false;
+}
+function greskaModela(e) { console.error(e); ucit.textContent = "Model se nije učitao. Osvježi stranicu."; }
+function ucitajModel(tekst) {
+  const js = JSON.parse(tekst);
+  for (const b of js.buffers || []) {
+    if (!b.uri || !b.uri.startsWith("data:")) continue;
+    const s = atob(b.uri.slice(b.uri.indexOf(",") + 1));
+    const u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    b.uri = URL.createObjectURL(new Blob([u], { type: "application/octet-stream" }));
+  }
+  new THREE.GLTFLoader().parse(JSON.stringify(js), "", naModel, greskaModela);
+}
+function dohvati(id, datoteka) {
+  const el = document.getElementById(id);
+  if (el) return Promise.resolve(el.textContent);
+  return fetch(datoteka).then((r) => { if (!r.ok) throw new Error(datoteka + " " + r.status); return r.text(); });
+}
+setTimeout(() => dohvati("model", "ankora.json").then(ucitajModel).catch(greskaModela), 30);
+
+// ---- upravljanje
+const upute = document.getElementById("upute");
+const dotik = matchMedia("(pointer: coarse)").matches;
+kreni.addEventListener("click", () => {
+  upute.hidden = true;
+  if (!dotik && platno.requestPointerLock) { try { const r = platno.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+});
+platno.addEventListener("click", () => {
+  if (!dotik && upute.hidden && document.pointerLockElement !== platno && platno.requestPointerLock) {
+    try { const r = platno.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+  }
+});
+platno.addEventListener("dblclick", baci);
+function okreni(dx, dy, k) {
+  yaw -= dx * k; pitch -= dy * k;
+  pitch = Math.max(-1.3, Math.min(1.3, pitch));
+}
+document.addEventListener("mousemove", (e) => { if (document.pointerLockElement === platno) okreni(e.movementX, e.movementY, 0.0022); });
+const tipke = new Set();
+addEventListener("keydown", (e) => {
+  tipke.add(e.code);
+  if (e.code === "Space") { e.preventDefault(); baci(); }
+  if (e.code === "KeyR") { roloCilj = roloCilj ? 0 : 1; for (const b of stDiv.querySelectorAll("button")) if (b.textContent === "Rolo vrata") b.classList.toggle("ukljuceno", !!roloCilj); }
+});
+addEventListener("keyup", (e) => { tipke.delete(e.code); });
+addEventListener("blur", () => tipke.clear());
+
+const palica = document.getElementById("palica");
+let hod = null, pogled = null, palX = 0, palY = 0, zadnjiDodir = 0;
+platno.addEventListener("pointerdown", (e) => {
+  if (!upute.hidden) return;
+  if (e.pointerType === "touch") {
+    const sad = performance.now();
+    if (sad - zadnjiDodir < 300) baci();
+    zadnjiDodir = sad;
+  }
+  if (e.pointerType === "touch" && e.clientX < innerWidth * 0.45 && !hod) {
+    hod = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    palica.hidden = false; palica.style.left = e.clientX + "px"; palica.style.top = e.clientY + "px";
+  } else if (!pogled && document.pointerLockElement !== platno) pogled = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  platno.setPointerCapture(e.pointerId);
+});
+platno.addEventListener("pointermove", (e) => {
+  if (hod && e.pointerId === hod.id) {
+    let dx = e.clientX - hod.x, dy = e.clientY - hod.y;
+    const l = Math.hypot(dx, dy), max = 45;
+    if (l > max) { dx *= max / l; dy *= max / l; }
+    palX = dx / max; palY = dy / max;
+    palica.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
+  } else if (pogled && e.pointerId === pogled.id) {
+    okreni(e.clientX - pogled.x, e.clientY - pogled.y, e.pointerType === "touch" ? 0.005 : 0.004);
+    pogled.x = e.clientX; pogled.y = e.clientY;
+  }
+});
+function pusti(e) {
+  if (hod && e.pointerId === hod.id) { hod = null; palX = palY = 0; palica.hidden = true; palica.firstElementChild.style.transform = ""; }
+  if (pogled && e.pointerId === pogled.id) pogled = null;
+}
+platno.addEventListener("pointerup", pusti);
+platno.addEventListener("pointercancel", pusti);
+
+// ---- petlja
+const koord = document.getElementById("koord");
+function velicina() {
+  const w = platno.clientWidth, h = platno.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", velicina);
+velicina();
+let zadnje = performance.now();
+function korak(sad) {
+  const dt = Math.min(0.05, (sad - zadnje) / 1000); zadnje = sad;
+  let f = 0, s = 0;
+  if (tipke.has("KeyW") || tipke.has("ArrowUp")) f += 1;
+  if (tipke.has("KeyS") || tipke.has("ArrowDown")) f -= 1;
+  if (tipke.has("KeyD") || tipke.has("ArrowRight")) s += 1;
+  if (tipke.has("KeyA") || tipke.has("ArrowLeft")) s -= 1;
+  f -= palY; s += palX;
+  const l = Math.hypot(f, s);
+  let hoda = false;
+  if (l > 0.01 && upute.hidden && ucitano) {
+    const v = BRZINA * (tipke.has("ShiftLeft") || tipke.has("ShiftRight") ? 2 : 1) * dt * Math.min(1, l) / l;
+    const sx = -Math.sin(yaw), sz = -Math.cos(yaw);
+    const dx = (sx * f - sz * s) * v, dz = (sz * f + sx * s) * v;
+    const p = camera.position;
+    for (const [ax, az] of [[dx, dz], [dx, 0], [0, dz]]) {
+      const r = pokusaj(p.x + ax, p.z + az);
+      if (r) { p.x += ax; p.z += az; pod = r.h; naStub = r.st; hoda = true; break; }
+    }
+  }
+  camera.position.y += (pod + OKO - camera.position.y) * Math.min(1, dt * 14);
+  for (const r of roloObj) {                           // animacija: zavjesa se skuplja prema vrhu (točka vrtnje = gornji rub otvora)
+    const d = roloCilj - r.stanje;
+    r.stanje = Math.abs(d) < 0.004 ? roloCilj : r.stanje + Math.sign(d) * Math.min(Math.abs(d), dt * 0.45);
+    const e = r.stanje * r.stanje * (3 - 2 * r.stanje);
+    const sy = 1 - 0.94 * e;
+    r.mesh.scale.y = sy; r.mesh.position.y = r.vrh * (1 - sy);
+  }
+  camera.rotation.set(pitch, yaw, 0);
+  camera.updateMatrixWorld();
+  renderer.clear();
+  renderer.render(scene, camera);
+  if (tavaVidljiva) {
+    azurirajTavu(dt, hoda);
+    renderer.clearDepth();
+    renderer.render(ruka, camera);
+  }
+  azurirajOznake();
+  if (ucitano) nacrtajTlocrt();
+  koord.innerHTML = `x <b>${Math.round(camera.position.x * 1000)}</b> mm · y <b>${Math.round(-camera.position.z * 1000)}</b> mm · pod <b>${(pod).toFixed(2)}</b> m`;
+  requestAnimationFrame(korak);
+}
+requestAnimationFrame(korak);
+</script>
+</body>
+</html>
