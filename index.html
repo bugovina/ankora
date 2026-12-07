@@ -2,7 +2,7 @@
 <html lang="hr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ankora Cavtat – šetnja kroz prep kuhinju i pekaru</title>
 <style>
 /* Isti raspored kao Volat: 3D preko cijelog ekrana; gore naslov i koordinate, dolje stajališta, desno dolje tlocrt s položajem. */
@@ -50,6 +50,39 @@ button.ukljuceno { background: var(--accent); color: #1a1406; border-color: var(
 [hidden] { display: none !important; }
 #upute dl.samo-mob { display: none; }
 @media (pointer: coarse) { #upute dl.samo-desk { display: none; } #upute dl.samo-mob { display: grid; } }
+/* mobitel (dodir): položeno, palica za hod kao u igrama, mjesta u izborniku, mali tlocrt gore lijevo */
+#mobGumbi { display: none; }
+#okreni { display: none; }
+@media (pointer: coarse) {
+  .gore { top: calc(env(safe-area-inset-top, 0px) + 8px); left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); }
+  .gore > .kartica:first-child { padding: 5px 10px; }
+  .naslov { font-size: 12.5px; }
+  .podnaslov, .koord { display: none; }
+  #mobGumbi { display: flex; gap: 8px; pointer-events: auto; }
+  #mobGumbi button { min-width: 44px; min-height: 40px; font-size: 13px; padding: 8px 14px; }
+  body .dolje { left: auto; right: max(10px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 58px); bottom: auto; width: 230px;
+           max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); overflow-y: auto; flex-direction: column; flex-wrap: nowrap; align-items: stretch;
+           background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; backdrop-filter: blur(6px); touch-action: pan-y; }
+  .dolje button { text-align: left; border-radius: 6px; padding: 10px 12px; font-size: 13.5px; }
+  body:not(.izbornik) .dolje { display: none; }
+  #tlocrt { right: auto; left: max(10px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 46px); bottom: auto; width: 96px; opacity: 0.9; }
+  #palica { width: 130px; height: 130px; border: 2px solid rgba(232, 236, 240, 0.35); background: rgba(16, 19, 23, 0.3); }
+  #palica i { width: 54px; height: 54px; margin: -27px; }
+  #palica.mir { opacity: 0.55; }
+  .oznaka { font-size: 11px; padding: 2px 6px; }
+  .oznaka.mjesto { font-size: 12px; }
+  #upute .kartica { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 14px 18px; gap: 8px; }
+  #upute button { min-height: 44px; padding: 10px 22px; font-size: 15px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #okreni { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(8, 10, 13, 0.94); text-align: center; padding: 24px; }
+  body.uspravno #okreni { display: none; }
+  #okreni .tel { width: 46px; height: 80px; border: 3px solid var(--accent); border-radius: 9px; margin: 0 auto 18px; animation: okret 2.2s ease-in-out infinite; }
+  #okreni p { margin: 0 0 18px; font-size: 16px; line-height: 1.45; }
+  #okreni button { min-height: 44px; padding: 10px 18px; font-size: 14px; }
+}
+@keyframes okret { 0%, 25% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { #okreni .tel { animation: none; transform: rotate(-90deg); } }
 @media (max-width: 560px) { .koord { display: none; } #tlocrt { width: 120px; } .dolje { right: calc(max(16px, env(safe-area-inset-right, 0px)) + 132px); } }
 </style>
 </head>
@@ -64,7 +97,9 @@ button.ukljuceno { background: var(--accent); color: #1a1406; border-color: var(
     <div class="podnaslov">Raspored v3 (4.12.2026.) u zidovima prep.dwg v1.1 (7.12.2026.). Ostatak prizemlja iz skice; zidovi i otvori okvirni.</div>
   </div>
   <div class="kartica koord" id="koord">x <b>0</b> mm · y <b>0</b> mm</div>
+  <div id="mobGumbi"><button type="button" id="gMjesta">Mjesta</button><button type="button" id="gEkran" aria-label="Cijeli ekran">⛶</button></div>
 </div>
+<div id="okreni"><div><div class="tel"></div><p>Okreni mobitel položeno<br>za šetnju kroz kuhinju.</p><button type="button" id="gUspravno">Nastavi uspravno</button></div></div>
 
 <div class="dolje" id="stajalista"></div>
 <canvas id="tlocrt" width="320" height="440"></canvas>
@@ -80,8 +115,9 @@ button.ukljuceno { background: var(--accent); color: #1a1406; border-color: var(
       <dt>Esc</dt><dd>oslobodi miš</dd>
     </dl>
     <dl class="samo-mob">
-      <dt>lijevo</dt><dd>povuci prstom za hodanje</dd>
-      <dt>desno</dt><dd>povuci prstom za okretanje</dd>
+      <dt>lijevi palac</dt><dd>palica za hodanje (do kraja = brže)</dd>
+      <dt>desni palac</dt><dd>povuci za okretanje pogleda</dd>
+      <dt>Mjesta</dt><dd>skok na stajalište</dd>
     </dl>
     <div id="ucitavanje">Učitavam model…</div>
     <button id="kreni" type="button" disabled>Uđi</button>
@@ -109,8 +145,9 @@ const RUBOVI = new Set(["inox", "perilica", "siva", "tamno", "crna", "bijela"]);
 
 if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
 const platno = document.getElementById("scena");
-const renderer = new THREE.WebGLRenderer({ canvas: platno, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const MOB = matchMedia("(pointer: coarse)").matches;
+const renderer = new THREE.WebGLRenderer({ canvas: platno, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOB ? 1.5 : 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -135,7 +172,7 @@ const gornje = new THREE.DirectionalLight(0xffffff, 1.1);
 gornje.position.set(sred.x + 3, 12, sred.z + 2);
 gornje.target.position.copy(sred);
 gornje.castShadow = true;
-gornje.shadow.mapSize.set(4096, 4096);
+gornje.shadow.mapSize.set(MOB ? 2048 : 4096, MOB ? 2048 : 4096);
 const pol = Math.max(OX1 - OX0, OY1 - OY0) / 2000 + 1;
 Object.assign(gornje.shadow.camera, { left: -pol, right: pol, top: pol, bottom: -pol, near: 1, far: 30 });
 gornje.shadow.bias = -0.0005;
@@ -352,7 +389,7 @@ for (const [ime, poz, meta, nagib] of STAJALISTA) {
 }
 function prekidac(tekst, uklj, fn) {
   const b = document.createElement("button");
-  b.type = "button"; b.textContent = tekst; b.className = uklj ? "ukljuceno" : "";
+  b.type = "button"; b.textContent = tekst; b.className = "prekidac" + (uklj ? " ukljuceno" : "");
   b.addEventListener("click", (e) => { e.stopPropagation(); b.classList.toggle("ukljuceno", fn()); });
   stDiv.appendChild(b);
   return b;
@@ -412,7 +449,7 @@ function naModel(gltf) {
   kreni.disabled = false;
   if (location.hash.startsWith("#test")) testProhodnosti();
   const h = parseInt(location.hash.slice(1), 10);           // #3 = odmah na 3. stajalište (poveznica, provjera)
-  if (h >= 1 && h <= STAJALISTA.length) { upute.hidden = true; postavi(STAJALISTA[h - 1][1], STAJALISTA[h - 1][2], STAJALISTA[h - 1][3]); }
+  if (h >= 1 && h <= STAJALISTA.length) { upute.hidden = true; palicaDom(); postavi(STAJALISTA[h - 1][1], STAJALISTA[h - 1][2], STAJALISTA[h - 1][3]); }
 }
 // provjera (adresa #test): pretraga po rasteru prizemlja od hodnika do ciljeva + hod uz stubište; rezultat u <body data-test>
 function testProhodnosti() {
@@ -476,9 +513,28 @@ setTimeout(() => dohvati("model", "ankora.json").then(ucitajModel).catch(greskaM
 
 // ---- upravljanje
 const upute = document.getElementById("upute");
-const dotik = matchMedia("(pointer: coarse)").matches;
+const dotik = MOB;
+function cijeliEkran() {
+  const d = document.documentElement, z = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (!z || document.fullscreenElement || document.webkitFullscreenElement) return;
+  try {
+    const r = z.call(d, { navigationUI: "hide" });
+    const lock = () => { try { const q = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); if (q && q.catch) q.catch(() => {}); } catch (e) {} };
+    if (r && r.then) r.then(lock).catch(() => {}); else lock();
+  } catch (e) {}
+}
+document.getElementById("gEkran").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else cijeliEkran();
+});
+document.getElementById("gMjesta").addEventListener("click", (e) => { e.stopPropagation(); document.body.classList.toggle("izbornik"); });
+stDiv.addEventListener("click", (e) => { if (MOB && e.target.tagName === "BUTTON" && !e.target.classList.contains("prekidac")) document.body.classList.remove("izbornik"); });
+document.getElementById("gUspravno").addEventListener("click", () => document.body.classList.add("uspravno"));
+for (const id of ["gMjesta", "gEkran"]) document.getElementById(id).addEventListener("pointerdown", (e) => e.stopPropagation());
 kreni.addEventListener("click", () => {
   upute.hidden = true;
+  if (dotik) { cijeliEkran(); palicaDom(); }
   if (!dotik && platno.requestPointerLock) { try { const r = platno.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 });
 platno.addEventListener("click", () => {
@@ -503,23 +559,33 @@ addEventListener("blur", () => tipke.clear());
 
 const palica = document.getElementById("palica");
 let hod = null, pogled = null, palX = 0, palY = 0, zadnjiDodir = 0;
+function palicaDom() {                                 // mirni položaj palice (mobitel): dolje lijevo, iznad ruba
+  if (!dotik || hod) return;
+  const pr = document.createElement("div");
+  pr.style.cssText = "position:fixed;top:0;width:0;height:0;left:env(safe-area-inset-left,0px)";
+  document.body.appendChild(pr); const sl = pr.getBoundingClientRect().left || 0; pr.remove();
+  palica.hidden = !upute.hidden;
+  palica.classList.add("mir");
+  palica.style.left = (sl + 100) + "px"; palica.style.top = (innerHeight - 95) + "px";
+}
+addEventListener("resize", () => setTimeout(palicaDom, 120));
 platno.addEventListener("pointerdown", (e) => {
   if (!upute.hidden) return;
   if (e.pointerType === "touch") {
     const sad = performance.now();
-    if (sad - zadnjiDodir < 300) baci();
-    zadnjiDodir = sad;
+    if (e.clientX >= innerWidth * 0.45) { if (sad - zadnjiDodir < 300) baci(); zadnjiDodir = sad; }
+    document.body.classList.remove("izbornik");
   }
   if (e.pointerType === "touch" && e.clientX < innerWidth * 0.45 && !hod) {
     hod = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    palica.hidden = false; palica.style.left = e.clientX + "px"; palica.style.top = e.clientY + "px";
+    palica.hidden = false; palica.classList.remove("mir"); palica.style.left = e.clientX + "px"; palica.style.top = e.clientY + "px";
   } else if (!pogled && document.pointerLockElement !== platno) pogled = { id: e.pointerId, x: e.clientX, y: e.clientY };
   platno.setPointerCapture(e.pointerId);
 });
 platno.addEventListener("pointermove", (e) => {
   if (hod && e.pointerId === hod.id) {
     let dx = e.clientX - hod.x, dy = e.clientY - hod.y;
-    const l = Math.hypot(dx, dy), max = 45;
+    const l = Math.hypot(dx, dy), max = 50;
     if (l > max) { dx *= max / l; dy *= max / l; }
     palX = dx / max; palY = dy / max;
     palica.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
@@ -529,7 +595,7 @@ platno.addEventListener("pointermove", (e) => {
   }
 });
 function pusti(e) {
-  if (hod && e.pointerId === hod.id) { hod = null; palX = palY = 0; palica.hidden = true; palica.firstElementChild.style.transform = ""; }
+  if (hod && e.pointerId === hod.id) { hod = null; palX = palY = 0; palica.hidden = true; palica.firstElementChild.style.transform = ""; palicaDom(); }
   if (pogled && e.pointerId === pogled.id) pogled = null;
 }
 platno.addEventListener("pointerup", pusti);
@@ -556,7 +622,8 @@ function korak(sad) {
   const l = Math.hypot(f, s);
   let hoda = false;
   if (l > 0.01 && upute.hidden && ucitano) {
-    const v = BRZINA * (tipke.has("ShiftLeft") || tipke.has("ShiftRight") ? 2 : 1) * dt * Math.min(1, l) / l;
+    const brze = tipke.has("ShiftLeft") || tipke.has("ShiftRight") || (hod && l > 0.97);
+    const v = BRZINA * (brze ? 1.8 : 1) * dt * Math.min(1, l) / l;
     const sx = -Math.sin(yaw), sz = -Math.cos(yaw);
     const dx = (sx * f - sz * s) * v, dz = (sz * f + sx * s) * v;
     const p = camera.position;
