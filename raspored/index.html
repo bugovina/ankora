@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ankora raspored opreme</title>
+<style>
+/* Tlocrtni stol: crtež u sredini (papir s mrežom 500 mm), alatna traka gore, svojstva i presjek po visini sa strane. */
+:root{
+  --bg:#eef0ec; --paper:#fbfbf8; --ink:#1d2321; --muted:#5f6a66; --line:#c9cfca; --grid:#e3e7e2;
+  --wall:#3b4441; --accent:#1f6f5c; --accent-ink:#ffffff;
+  --cold:#2f6fa8; --cold-f:#dbe8f4; --hot:#b54a2a; --hot-f:#f6e1d8; --water:#1f8a8a; --water-f:#d7efed;
+  --neutral:#5b6560; --neutral-f:#e6e9e4; --wallitem:#7a6a2e; --hood:#8a5a9a; --new:#6b4fb8; --new-f:#e7e1f6;
+  --warn:#c0392b; --warn-f:#f9dcd7; --out:#c47f00;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#151a18; --paper:#1c2220; --ink:#e7ece9; --muted:#9aa7a1; --line:#34403b; --grid:#25302c;
+  --wall:#b9c4bf; --accent:#4fb89c; --accent-ink:#0d1513;
+  --cold:#7fb3e3; --cold-f:#1e3247; --hot:#ec8a67; --hot-f:#3d241c; --water:#5cc7c4; --water-f:#173533;
+  --neutral:#a9b4af; --neutral-f:#27302d; --wallitem:#d6c27a; --hood:#c79ad6; --new:#b7a2f0; --new-f:#2b2540;
+  --warn:#ff7a6a; --warn-f:#3d1f1b; --out:#f0b44a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#151a18; --paper:#1c2220; --ink:#e7ece9; --muted:#9aa7a1; --line:#34403b; --grid:#25302c;
+  --wall:#b9c4bf; --accent:#4fb89c; --accent-ink:#0d1513;
+  --cold:#7fb3e3; --cold-f:#1e3247; --hot:#ec8a67; --hot-f:#3d241c; --water:#5cc7c4; --water-f:#173533;
+  --neutral:#a9b4af; --neutral-f:#27302d; --wallitem:#d6c27a; --hood:#c79ad6; --new:#b7a2f0; --new-f:#2b2540;
+  --warn:#ff7a6a; --warn-f:#3d1f1b; --out:#f0b44a; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px;box-sizing:border-box}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto minmax(0,1fr);gap:12px;height:100%;min-height:600px}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+h1{font-size:17px;font-weight:600;margin:0;letter-spacing:.01em}
+h1 small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
+.grow{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--paper)}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:6px 10px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.btn{border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:13px;padding:6px 10px;border-radius:7px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.danger{color:var(--warn)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.seg button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.stage{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:0;touch-action:none}
+svg#plan{width:100%;height:100%;display:block;cursor:grab;user-select:none}
+svg#plan.panning{cursor:grabbing}
+.hint{position:absolute;left:10px;bottom:8px;right:60px;font-size:12px;color:var(--muted);pointer-events:none}
+.hint span{background:color-mix(in srgb,var(--paper) 88%,transparent);padding:2px 6px;border-radius:5px}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.mode{position:absolute;left:10px;top:10px}
+svg#plan.ruka{cursor:grab}
+svg#plan.odabir{cursor:crosshair}
+.marquee{fill:var(--accent);fill-opacity:.08;stroke:var(--accent);stroke-width:12}
+.marquee.cross{fill:var(--new);fill-opacity:.08;stroke:var(--new);stroke-dasharray:60 40}
+.zoom .btn{width:34px;padding:5px 0;text-align:center}
+aside{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;padding-bottom:4px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.sel-name{font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.sel-meta{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.row label{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 7px;align-items:center}
+.grid2 label{font-size:12px;color:var(--muted)}
+input[type=number],input[type=text],select{min-width:0;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=number]{font-family:var(--mono);font-variant-numeric:tabular-nums}
+textarea{width:100%;box-sizing:border-box;min-height:60px;font:inherit;font-size:13px;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical}
+.chk{display:flex;gap:7px;align-items:center;font-size:13px}
+.status{font-size:12px;color:var(--muted)}
+.status.dirty{color:var(--out)} .status.ok{color:var(--accent)}
+.warns{font-size:12px;display:flex;flex-direction:column;gap:4px}
+.warns div{padding:4px 7px;border-radius:5px;background:var(--warn-f);color:var(--warn)}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;font-size:12px}
+.legend span{display:flex;align-items:center;gap:6px}
+.sw{width:14px;height:10px;border-radius:2px;border:1.5px solid}
+.empty{color:var(--muted);font-size:13px}
+svg#stack{width:100%;height:auto;display:block}
+.st-bar{stroke-width:1.5}
+.st-txt{font-family:var(--mono);font-size:10px;fill:var(--ink)}
+.st-ax{font-family:var(--mono);font-size:9px;fill:var(--muted)}
+.st-grid{stroke:var(--grid)}
+/* tlocrt */
+.wall{fill:var(--wall)} .room{fill:none} .gridl{stroke:var(--grid)}
+.it rect.b{stroke-width:14} .it .front{stroke-width:34}
+.it.hladno rect.b{fill:var(--cold-f);stroke:var(--cold)} .it.hladno .front{stroke:var(--cold)}
+.it.toplo rect.b{fill:var(--hot-f);stroke:var(--hot)} .it.toplo .front{stroke:var(--hot)}
+.it.voda rect.b{fill:var(--water-f);stroke:var(--water)} .it.voda .front{stroke:var(--water)}
+.it.neutral rect.b,.it.slivnik rect.b{fill:var(--neutral-f);stroke:var(--neutral)} .it.neutral .front,.it.slivnik .front{stroke:var(--neutral)}
+.it.novo rect.b{fill:var(--new-f);stroke:var(--new)} .it.novo .front{stroke:var(--new)}
+.it.zid rect.b{fill:none;stroke:var(--wallitem);stroke-dasharray:60 40} .it.zid .front{stroke:var(--wallitem);stroke-dasharray:60 40}
+.it.napa rect.b{fill:none;stroke:var(--hood);stroke-dasharray:90 50} .it.napa .front{stroke:none}
+.it.gore rect.b{fill-opacity:.6;stroke-dasharray:30 25}
+.it.off{opacity:.18;pointer-events:none}
+.it.sel rect.b{stroke:var(--accent);stroke-width:30}
+.it.clash rect.b{stroke:var(--warn);stroke-width:30}
+.it.outside rect.b{stroke:var(--out);stroke-width:30}
+.it{cursor:move}
+.tag circle{fill:var(--paper);stroke:var(--ink);stroke-width:10}
+.tag text{font-family:var(--mono);font-size:120px;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.door{stroke:var(--warn);stroke-width:18;fill:none}
+.roomname{font-family:var(--sans);font-size:200px;fill:var(--muted);text-anchor:middle;letter-spacing:20px}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto 62vh auto;height:auto}
+  aside{overflow:visible}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+body{margin:0}
+[hidden]{display:none!important}
+.app{grid-template-columns:230px minmax(0,1fr) 300px;height:calc(100vh - 24px)}
+.pal{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px;box-sizing:border-box}
+.pal h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:8px 0 2px;font-weight:500}
+.pal button{display:flex;gap:8px;align-items:center;text-align:left;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;font-size:12.5px;line-height:1.25;padding:6px 8px;cursor:grab;touch-action:none}
+.pal button:hover{border-color:var(--accent)}
+.pal button i{flex:none;width:34px;height:34px;display:grid;place-items:center}
+.pal button i b{display:block;border:2px solid;border-radius:2px;box-sizing:border-box}
+.pal button small{display:block;color:var(--muted);font-family:var(--mono);font-size:11px}
+.ghost{position:fixed;z-index:9;pointer-events:none;border:2px dashed var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent);transform:translate(-50%,-50%)}
+.naziv{font-family:var(--sans);font-size:84px;font-weight:500;fill:var(--ink);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--paper);stroke-width:22px;stroke-linejoin:round}
+.naziv .mj{font-family:var(--mono);font-size:68px;fill:var(--muted);font-weight:400}
+.it.kanal rect.b{fill:var(--out);fill-opacity:.13;stroke:var(--out);stroke-dasharray:90 50} .it.kanal .front{stroke:none}
+.it.zid rect.b,.it.napa rect.b{pointer-events:all}
+.it.okvir rect.b{fill-opacity:.35}
+.ctx{stroke:var(--line);stroke-width:16;fill:none}
+.vod{stroke:var(--new);stroke-width:10;stroke-dasharray:40 30}
+.raz line{stroke:var(--accent);stroke-width:9} .raz text{font-family:var(--mono);font-size:95px;font-weight:500;fill:var(--accent);text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--paper);stroke-width:30px}
+.raz .usko line{stroke:var(--warn)} .raz .usko text{fill:var(--warn)}
+.raz,.vodilice,.mjere{pointer-events:none}
+svg#plan.mjeri,svg#plan.mjeri .it{cursor:crosshair}
+.mjere line{stroke:var(--new);stroke-width:12} .mjere circle{fill:var(--new)} .mjere .cilj{fill:none;stroke:var(--new);stroke-width:12}
+.mjere text{font-family:var(--mono);font-weight:600;fill:var(--new);text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--paper);stroke-linejoin:round}
+@media (max-width:1050px){.app{grid-template-columns:190px minmax(0,1fr) 260px}}
+@media (max-width:860px){.app{grid-template-columns:1fr;grid-template-rows:auto 60vh auto auto;height:auto}.stage{order:1}aside{order:2}.pal{order:3}header{order:0}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1>Ankora · slaganje rasporeda<small>Blokove povlači mišem. Početni raspored je iz crteža od 16.12.2026., mjere u mm.</small></h1>
+    <div class="grow"></div>
+    <div class="seg" role="group" aria-label="Prostorija">
+      <button id="v-kuhinje" aria-pressed="true">Sve kuhinje</button><button id="v-prep" aria-pressed="false">Prep</button><button id="v-pekara" aria-pressed="false">Pekara</button><button id="v-praona" aria-pressed="false">Praona</button><button id="v-hladnjaca" aria-pressed="false">Hladnjača</button>
+    </div>
+    <div class="seg" role="group" aria-label="Prikaz po visini">
+      <button id="f-sve" aria-pressed="true">Sve visine</button><button id="f-pod" aria-pressed="false" title="Što stoji na podu">Pod</button><button id="f-gore" aria-pressed="false" title="Uređaji na drugim elementima">Na elementima</button><button id="f-zid" aria-pressed="false" title="Zidne police, nape, vitrine">Zid, nape, kanali</button>
+    </div>
+  </header>
+
+  <nav class="pal" id="pal" aria-label="Blokovi za dodavanje"></nav>
+
+  <div class="stage" id="stage">
+    <svg id="plan" aria-label="Tlocrt"></svg>
+    <div class="seg mode" role="group" aria-label="Što radi povlačenje po praznom"><button id="m-odabir" aria-pressed="true" title="Povlačenje po praznom crta okvir odabira">Odabir</button><button id="m-ruka" aria-pressed="false" title="Povlačenje po praznom pomiče pogled">Ruka</button><button id="m-mjeri" aria-pressed="false" title="Klikni dvije točke (tipka M)">Mjeri</button><button id="mj-brisi" hidden>Obriši mjere</button></div>
+    <div class="zoom"><button class="btn" id="z-in" aria-label="Povećaj">+</button><button class="btn" id="z-out" aria-label="Smanji">−</button><button class="btn" id="z-fit" aria-label="Cijeli tlocrt">⤢</button></div>
+    <div class="hint"><span id="hint">R okreće 90° · strelice 10 mm (Shift 100) · Delete uklanja · Ctrl+Z vraća · drugi klik na isto mjesto bira napu ili policu iznad · Alt uz povlačenje isključuje magnet · M mjeri (dvije točke, Delete briše zadnju mjeru) · kotačić zumira, srednja tipka ili Space pomiče pogled</span></div>
+  </div>
+
+  <aside>
+    <div class="card" id="selcard">
+      <div class="lbl">Odabrani element</div>
+      <div class="empty" id="selempty">Klikni element na tlocrtu ili povuci okvir oko više njih.</div>
+      <div id="selgroup" hidden style="display:flex;flex-direction:column;gap:9px">
+        <div class="sel-name" id="g-name"></div>
+        <div class="sel-meta" id="g-meta"></div>
+        <div class="row"><button class="btn" id="g-ccw" title="Okreni grupu 90° ulijevo oko njezina središta">⟲ 90</button><button class="btn" id="g-cw" title="Okreni grupu 90° udesno">⟳ 90</button></div>
+        <div class="row"><button class="btn" id="g-dup">Kopiraj sve</button><button class="btn danger" id="g-del">Ukloni sve</button><button class="btn" id="g-none">Poništi odabir</button></div>
+      </div>
+      <div id="selbody" hidden style="display:flex;flex-direction:column;gap:9px">
+        <input type="text" id="s-name" aria-label="Naziv elementa">
+        <div class="sel-meta" id="s-meta"></div>
+        <div class="grid2">
+          <label for="s-x">X</label><input type="number" id="s-x" step="10">
+          <label for="s-y">Y</label><input type="number" id="s-y" step="10">
+          <label for="s-w">Š</label><input type="number" id="s-w" step="10" min="20">
+          <label for="s-d">D</label><input type="number" id="s-d" step="10" min="20">
+          <label for="s-z">od</label><input type="number" id="s-z" step="10" min="0" title="Donji rub od poda, mm">
+          <label for="s-h">vis.</label><input type="number" id="s-h" step="10" min="0" title="Visina elementa, mm">
+          <label for="s-rot">°</label><input type="number" id="s-rot" step="1">
+          <span></span><span class="sel-meta" id="s-top"></span>
+        </div>
+        <div class="row"><button class="btn" id="s-ccw" title="Okreni 90° ulijevo">⟲ 90</button><button class="btn" id="s-cw" title="Okreni 90° udesno">⟳ 90</button><button class="btn" id="s-kosi">Uz sjeverni zid pekare</button></div>
+        <div class="row"><label for="s-on" style="width:100%">Stavi na element</label>
+          <select id="s-on"></select></div>
+        <div class="row"><button class="btn" id="s-onbtn">Stavi</button><button class="btn" id="s-floor">Spusti na pod</button></div>
+        <div class="row"><button class="btn" id="s-dup">Kopiraj</button><button class="btn" id="s-reset">Vrati na početno</button><button class="btn danger" id="s-del">Ukloni</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row"><label class="chk"><input type="checkbox" id="o-mag" checked> Magnet: lijepi uz zid i susjedne blokove</label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="o-snap" checked> Inače pomak po 10 mm</label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="o-ime" checked> Nazivi na blokovima</label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="o-raz" checked> Razmaci oko odabranog (crveno: manje od 900)</label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="o-kids" checked> Pomiči i ono što stoji na elementu</label></div>
+      <div class="row"><button class="btn" id="undo" disabled>Poništi</button></div>
+      <div class="warns" id="warns"></div>
+    </div>
+
+    <div class="card">
+      <div class="lbl">Varijante</div>
+      <div class="row"><select id="var" aria-label="Spremljene varijante"></select></div>
+      <div class="row"><button class="btn primary" id="save">Spremi varijantu</button><button class="btn danger" id="vdel">Obriši</button></div>
+      <textarea id="note" placeholder="Napomena uz raspored"></textarea>
+      <div class="row"><button class="btn" id="izvoz">Spremi u datoteku</button><button class="btn" id="uvoz">Učitaj datoteku</button><input type="file" id="dat" accept=".json" hidden></div>
+      <div class="row"><button class="btn" id="slika">Spremi sliku</button><button class="btn" id="resetall">Vrati početni raspored</button></div>
+      <div class="status" id="status">Početni raspored iz crteža.</div>
+    </div>
+
+    <div class="card">
+      <div class="lbl">Po visini na odabranom mjestu</div>
+      <svg id="stack" viewBox="0 0 296 170" aria-label="Elementi po visini"></svg>
+    </div>
+
+    <div class="card">
+      <div class="lbl">Boje</div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--cold-f);border-color:var(--cold)"></i>Hlađenje</span>
+        <span><i class="sw" style="background:var(--hot-f);border-color:var(--hot)"></i>Toplinsko</span>
+        <span><i class="sw" style="background:var(--water-f);border-color:var(--water)"></i>Pranje</span>
+        <span><i class="sw" style="background:var(--neutral-f);border-color:var(--neutral)"></i>Neutralno</span>
+        <span><i class="sw" style="border-style:dashed;border-color:var(--wallitem)"></i>Zidne police</span>
+        <span><i class="sw" style="border-style:dashed;border-color:var(--hood)"></i>Nape</span>
+        <span><i class="sw" style="border-style:dashed;border-color:var(--out)"></i>Kanali odsisa</span>
+        <span><i class="sw" style="background:var(--new-f);border-color:var(--new)"></i>Dodano ovdje</span>
+      </div>
+      <div class="status">Debela crta je prednja strana elementa. Crveni obrub: sudar (tlocrt i visina se preklapaju), narančasti: izvan prostorije.</div>
+    </div>
+  </aside>
+</div>
+
+<script type="application/json" id="data">{"datum":"16.12.2026.","items":[{"id":"11-1","soba":"prep","oz":"11","naziv":"Hladnjak Alpfrigo CM 700 SSA","w":710,"d":800,"h":2000,"x":850,"y":400.0,"rot":180,"z":0,"vrsta":"hladno"},{"id":"1-1","soba":"prep","oz":"1","naziv":"Zamrzivač Alpfrigo CN 700 SSA","w":710,"d":800,"h":2000,"x":1565,"y":400.0,"rot":180,"z":0,"vrsta":"hladno"},{"id":"14-1","soba":"prep","oz":"14","naziv":"Rashladni stol sa sudoperom Dalmec PPCL704ANALFR","w":2180,"d":700,"h":900,"x":3015,"y":350.0,"rot":180,"z":0,"vrsta":"hladno"},{"id":"17-1","soba":"prep","oz":"17","naziv":"Zidna polica","w":1200,"d":350,"h":40,"x":2813.0,"y":175,"rot":180,"z":1326,"vrsta":"zid"},{"id":"17-2","soba":"prep","oz":"17","naziv":"Hlađena nadgradnja Tefcold GVC33-120","w":1200,"d":335,"h":290,"x":2813.0,"y":175,"rot":180,"z":1366,"vrsta":"hladno"},{"id":"16-1","soba":"prep","oz":"16","naziv":"Sous vide Besser Vacuum vacook 15","w":325,"d":530,"h":440,"x":3610,"y":341,"rot":180,"z":900,"vrsta":"toplo"},{"id":"16-2","soba":"prep","oz":"16","naziv":"Sous vide Besser Vacuum vacook 15","w":325,"d":530,"h":440,"x":3955,"y":341,"rot":180,"z":900,"vrsta":"toplo"},{"id":"23-1","soba":"prep","oz":"23","naziv":"Izlazni stol perilice","w":700,"d":700,"h":900,"x":4460.0,"y":350.0,"rot":180,"z":0,"vrsta":"voda"},{"id":"13-1","soba":"prep","oz":"13","naziv":"Haubna perilica Winterhalter PT-M Energy","w":635,"d":827,"h":1515,"x":5127.5,"y":413.5,"rot":180,"z":0,"vrsta":"voda"},{"id":"12-1","soba":"prep","oz":"12","naziv":"Ulazni stol perilice","w":1200,"d":700,"h":900,"x":6045.0,"y":350.0,"rot":180,"z":0,"vrsta":"voda"},{"id":"18-1","soba":"prep","oz":"18","naziv":"Kanta za otpad s pedalom 50 L Fusio IP0004","w":380,"d":380,"h":605,"x":6415,"y":350,"rot":180,"z":0,"vrsta":"neutral"},{"id":"3-1","soba":"prep","oz":"3","naziv":"Neutralni element","w":400,"d":900,"h":900,"x":725,"y":2623.0,"rot":0,"z":0,"vrsta":"toplo"},{"id":"4-1","soba":"prep","oz":"4","naziv":"Plinski štednjak Kogast PS-T49/P","w":800,"d":900,"h":900,"x":1325,"y":2623.0,"rot":0,"z":0,"vrsta":"toplo"},{"id":"4-2","soba":"prep","oz":"4","naziv":"Plinski štednjak Kogast PS-T49/P","w":800,"d":900,"h":900,"x":2125,"y":2623.0,"rot":0,"z":0,"vrsta":"toplo"},{"id":"5-1","soba":"prep","oz":"5","naziv":"Neutralni element","w":400,"d":900,"h":900,"x":2725,"y":2623.0,"rot":0,"z":0,"vrsta":"toplo"},{"id":"6-1","soba":"prep","oz":"6","naziv":"Stolno indukcijsko kuhalo Bartscher IK 35-1 TC SW","w":340,"d":440,"h":125,"x":2725,"y":2623,"rot":0,"z":900,"vrsta":"toplo"},{"id":"10-1","soba":"prep","oz":"10","naziv":"Zidna polica","w":2392,"d":300,"h":40,"x":1729.0,"y":2923,"rot":0,"z":1500,"vrsta":"zid"},{"id":"2-1","soba":"prep","oz":"2","naziv":"Šok hladnjak Dalmec PBSP056ACFR","w":790,"d":700,"h":900,"x":3355,"y":2578.0,"rot":0,"z":0,"vrsta":"hladno"},{"id":"7-1","soba":"prep","oz":"7","naziv":"Konvektomat Rational iCombi Pro 6-1/1 G","w":850,"d":842,"h":804,"x":3355,"y":2561.0,"rot":0,"z":900,"vrsta":"toplo"},{"id":"8-1","soba":"prep","oz":"8","naziv":"Kolica za GN posude Metalcarrelli 2071-F","w":440,"d":600,"h":1760,"x":4005,"y":2773.0,"rot":0,"z":0,"vrsta":"neutral"},{"id":"21-1","soba":"prep","oz":"21","naziv":"Radni stol","w":1718,"d":700,"h":900,"x":5104.0,"y":2723.0,"rot":0,"z":0,"vrsta":"neutral"},{"id":"21-2","soba":"prep","oz":"21","naziv":"Radni stol","w":700,"d":700,"h":900,"x":6318.0,"y":2723.0,"rot":0,"z":0,"vrsta":"neutral"},{"id":"15-1","soba":"prep","oz":"15","naziv":"Vakumirka Besser Vacuum fusion 32","w":445,"d":455,"h":460,"x":6268,"y":2625.5,"rot":0,"z":900,"vrsta":"neutral"},{"id":"9-1","soba":"prep","oz":"9","naziv":"Napa","w":3650,"d":1100,"h":450,"x":2358.0,"y":2523,"rot":0,"z":2000,"vrsta":"napa"},{"id":"19-1","soba":"prep","oz":"19","naziv":"Podni slivnik","w":300,"d":300,"h":0,"x":5445,"y":1100,"rot":180,"z":0,"vrsta":"slivnik"},{"id":"19-2","soba":"prep","oz":"19","naziv":"Podni slivnik","w":300,"d":300,"h":0,"x":2165,"y":1150,"rot":180,"z":0,"vrsta":"slivnik"},{"id":"37-1","soba":"hladnjaca","oz":"37","naziv":"Hladna komora za minus -18/-20 °C","w":2350,"d":2790,"h":2600,"x":12885.0,"y":1460.0,"rot":0,"z":0,"vrsta":"hladno","okvir":true},{"id":"38-1","soba":"hladnjaca","oz":"38","naziv":"Regal za hladnu komoru","w":1200,"d":500,"h":1900,"x":12430.0,"y":2485,"rot":0,"z":0,"vrsta":"neutral"},{"id":"38-2","soba":"hladnjaca","oz":"38","naziv":"Regal za hladnu komoru","w":1200,"d":500,"h":1900,"x":12430.0,"y":435,"rot":180,"z":0,"vrsta":"neutral"},{"id":"38-3","soba":"hladnjaca","oz":"38","naziv":"Regal za hladnu komoru","w":900,"d":500,"h":1900,"x":13490.0,"y":2485,"rot":0,"z":0,"vrsta":"neutral"},{"id":"38-4","soba":"hladnjaca","oz":"38","naziv":"Regal za hladnu komoru","w":900,"d":500,"h":1900,"x":13490.0,"y":435,"rot":180,"z":0,"vrsta":"neutral"},{"id":"38-5","soba":"hladnjaca","oz":"38","naziv":"Regal za hladnu komoru","w":1400,"d":500,"h":1900,"x":13690,"y":1460.0,"rot":270,"z":0,"vrsta":"neutral"},{"id":"39-1","soba":"hladnjaca","oz":"39","naziv":"Isparivač za minus komoru","w":1100,"d":450,"h":400,"x":13715,"y":1460.0,"rot":270,"z":2050,"vrsta":"hladno"},{"id":"39-2","soba":"hladnjaca","oz":"39","naziv":"Rashladni agregat","w":1000,"d":420,"h":650,"x":13100,"y":-317,"rot":0,"z":1800,"vrsta":"hladno"},{"id":"34-1","soba":"pekara","oz":"34","naziv":"Podna planetarna mješalica Sigma Best Mix BM 40","w":700,"d":910,"h":1355,"x":3538.0,"y":6648.1,"rot":0,"z":0,"vrsta":"neutral"},{"id":"35-1","soba":"pekara","oz":"35","naziv":"Radni stol s koritima","w":1200,"d":700,"h":900,"x":4493.0,"y":6716.5,"rot":0,"z":0,"vrsta":"voda"},{"id":"24-1","soba":"pekara","oz":"24","naziv":"Pekarski hladnjak Alpfrigo BKS 500","w":780,"d":680,"h":2000,"x":5503.0,"y":6678.3,"rot":0,"z":0,"vrsta":"hladno"},{"id":"25-1","soba":"pekara","oz":"25","naziv":"Pekarski zamrzivač Alpfrigo BLF 500","w":780,"d":680,"h":2000,"x":6288.0,"y":6678.3,"rot":0,"z":0,"vrsta":"hladno"},{"id":"28-1","soba":"pekara","oz":"28","naziv":"Podna planetarna mješalica Sigma Best Mix BM 80","w":730,"d":1000,"h":1490,"x":3688.0,"y":5068.0,"rot":90,"z":0,"vrsta":"neutral"},{"id":"36-1","soba":"pekara","oz":"36","naziv":"Radni stol","w":1470,"d":660,"h":900,"x":3518.0,"y":3963.0,"rot":90,"z":0,"vrsta":"neutral"},{"id":"27-1","soba":"pekara","oz":"27","naziv":"Rashladni stol Dalmec PPCT702ANALFR","w":1280,"d":700,"h":900,"x":4493.0,"y":3578.0,"rot":180,"z":0,"vrsta":"hladno"},{"id":"26-1","soba":"pekara","oz":"26","naziv":"Komora za fermentaciju Panimatic P1-27C","w":565,"d":890,"h":2270,"x":5445.5,"y":3673.0,"rot":180,"z":0,"vrsta":"toplo"},{"id":"29-1","soba":"pekara","oz":"29","naziv":"Postolje peći","w":900,"d":850,"h":540,"x":6228.0,"y":3653.0,"rot":180,"z":0,"vrsta":"toplo"},{"id":"29-2","soba":"pekara","oz":"29","naziv":"Pekarska konvekcijska peć MIWE econo EC 10.0604","w":900,"d":850,"h":1190,"x":6228.0,"y":3653.0,"rot":180,"z":540,"vrsta":"toplo"},{"id":"30-1","soba":"pekara","oz":"30","naziv":"Napa","w":940,"d":1200,"h":450,"x":6203.0,"y":3828.0,"rot":180,"z":2130,"vrsta":"napa"},{"id":"33-1","soba":"pekara","oz":"33","naziv":"Zidna polica","w":1470,"d":300,"h":340,"x":3333.0,"y":3963.0,"rot":90,"z":1500,"vrsta":"zid"},{"id":"33-2","soba":"pekara","oz":"33","naziv":"Zidna polica","w":2122,"d":300,"h":40,"x":3333.0,"y":5759.0,"rot":90,"z":1800,"vrsta":"zid"},{"id":"33-3","soba":"pekara","oz":"33","naziv":"Zidna polica","w":1640,"d":300,"h":340,"x":4308.0,"y":3373.0,"rot":180,"z":1500,"vrsta":"zid"},{"id":"33-4","soba":"pekara","oz":"33","naziv":"Zidna polica","w":1910,"d":300,"h":40,"x":4138.3,"y":6950.4,"rot":358.26,"z":1800,"vrsta":"zid"},{"id":"K1","soba":"praona","oz":"K1","naziv":"Kanal: izlaz 1","w":400,"d":227,"h":250,"x":1310.0,"y":3186.5,"rot":0,"z":2160,"vrsta":"kanal"},{"id":"K2","soba":"praona","oz":"K2","naziv":"Kanal: izlaz 2","w":400,"d":227,"h":250,"x":3420.0,"y":3186.5,"rot":0,"z":2160,"vrsta":"kanal"},{"id":"K3","soba":"praona","oz":"K3","naziv":"Kanal: zbirni","w":3590,"d":600,"h":325,"x":1885.0,"y":3600.0,"rot":0,"z":2130,"vrsta":"kanal"},{"id":"K4","soba":"praona","oz":"K4","naziv":"Kanal: ogranak pekare","w":2053,"d":300,"h":250,"x":4706.5,"y":3450.0,"rot":0,"z":2310,"vrsta":"kanal"},{"id":"K5","soba":"praona","oz":"K5","naziv":"Kanal: vertikala","w":400,"d":600,"h":4070,"x":-110.0,"y":3600.0,"rot":0,"z":2130,"vrsta":"kanal"}],"zidovi":[[[6823,-250],[231,-250],[231,-246],[227,-246],[278,3075],[278,3223],[280,3223],[280,3227],[529,3223],[6823,3223],[6823,2055],[6673,2055],[6673,3073],[528,3073],[481,0],[6673,0],[6673,955],[6823,955]],[[3038,7280],[3038,7284],[6697,7173],[6844,7172],[6844,7168],[6848,7168],[6844,7020],[6840,5822],[6690,5823],[6694,7023],[3183,7130],[3183,3073],[3033,3073],[3033,7280]],[[6836,4323],[6832,3073],[3183,3073],[3183,3223],[6683,3223],[6686,4323]],[[14070,-22],[14220,-22],[14220,2946],[14070,2946]]],"sobe":{"prep":[[481,0],[6673,0],[6673,3073],[528,3073]],"pekara":[[3183,3223],[6683,3223],[6694,7023],[3183,7130]],"praona":[[530,3223],[3033,3223],[3033,7134],[605,7208]],"hladnjaca":[[11700,-17],[14070,-22],[14070,2946],[11700,2945]]},"vrata":[{"a":[6673,955],"b":[6673,2055]},{"a":[6686,4323.0],"b":[6690,5822.8]}],"crte":[[[15316,10090],[10782,9116]],[[10782,9116],[6258,8150]],[[5960,0],[10478,-13]],[[10478,-13],[14631,-28]],[[14631,-28],[15645,4761]],[[15645,4761],[15709,5203]],[[15316,10090],[15709,5203]],[[14209,5208],[15709,5203]],[[13724,9748],[14209,5208]],[[13832,8740],[14129,8772]],[[14209,5208],[15316,10090]],[[13724,9748],[15709,5203]],[[14630,2946],[15260,2946]],[[14630,2946],[11630,2945]],[[11630,2945],[11620,-17]],[[11627,1848],[11456,1849]],[[11452,1149],[11624,1149]],[[8554,11220],[8193,10985]],[[8193,10985],[8562,10717]],[[14097,6254],[14394,6286]],[[6258,8150],[2869,9655]],[[2869,9655],[710,10653]],[[710,10653],[577,6277]],[[577,6277],[481,0]],[[481,0],[5960,0]],[[526,2972],[6182,2974]],[[3183,2973],[3182,7129]],[[3060,7262],[3066,7133]],[[5791,1000],[6176,1000]],[[5817,3972],[6185,3972]],[[5906,5069],[6188,5069]],[[5791,2010],[6176,2010]],[[1215,10332],[1314,10533]],[[1669,10122],[1768,10323]],[[3969,9086],[4067,9287]],[[4423,8876],[4521,9077]],[[2176,7224],[2182,7094]],[[3183,2973],[3183,3673]],[[14209,5208],[12709,5213]],[[12259,9433],[12709,5213]],[[6194,7038],[605,7208]],[[6194,7038],[6173,-1]],[[2179,7159],[2079,7162]],[[2165,9981],[2079,7162]],[[2128,8762],[654,8807]],[[2115,8343],[2245,8349]],[[2092,7582],[2221,7587]],[[2158,9766],[2288,9771]],[[2135,9004],[2265,9010]]],"kut_kosi":358.26}</script>
+<script>
+(() => {
+const D = JSON.parse(document.getElementById("data").textContent);
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("plan"), stackSvg = document.getElementById("stack");
+const $ = id => document.getElementById(id);
+const LS = "ankora-slaganje-nacrt-1612", LSV = "ankora-slaganje-varijante";
+const SOBE = {prep: "PREP KUHINJA", pekara: "PEKARA", praona: "PRAONA", hladnjaca: "HLADNJAČA"};
+const POLJA = ["x", "y", "rot", "z", "h", "w", "d", "naziv"];
+const POC = {}; D.items.forEach(i => POC[i.id] = Object.fromEntries(POLJA.map(k => [k, i[k]])));
+let items = D.items.map(i => ({...i}));
+let selId = null, filt = "sve", view = null, dirty = false, curRoom = "kuhinje";
+let sel = new Set(), mode = "odabir", spaceDown = false;          // višestruki odabir (selId = glavni, za svojstva)
+let undoStack = [];
+
+// ---------- geometrija
+const rad = a => a * Math.PI / 180;
+function corners(it) {
+  const c = Math.cos(rad(it.rot)), s = Math.sin(rad(it.rot)), w = it.w / 2, d = it.d / 2;
+  return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [it.x + u * c - v * s, it.y + u * s + v * c]);
+}
+function overlap2d(a, b) {
+  const A = corners(a), B = corners(b);
+  for (const P of [A, B]) for (let i = 0; i < 2; i++) {
+    const [x1, y1] = P[i], [x2, y2] = P[i + 1], nx = -(y2 - y1), ny = x2 - x1, L = Math.hypot(nx, ny);
+    const pa = A.map(([x, y]) => (x * nx + y * ny) / L), pb = B.map(([x, y]) => (x * nx + y * ny) / L);
+    if (Math.max(...pa) <= Math.min(...pb) + 2 || Math.max(...pb) <= Math.min(...pa) + 2) return false;
+  }
+  return true;
+}
+const zOverlap = (a, b) => a.z < b.z + b.h - 2 && b.z < a.z + a.h - 2;
+function inPoly(p, poly) {
+  let ins = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+function grow(poly, e) {
+  const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+  return poly.map(([x, y]) => { const dx = x - cx, dy = y - cy, L = Math.hypot(dx, dy) || 1; return [x + dx / L * e, y + dy / L * e]; });
+}
+const roomOf = it => Object.entries(D.sobe).find(([k, p]) => inPoly([it.x, it.y], grow(p, 30)))?.[0] || it.soba;
+const inside = it => corners(it).every(p => Object.values(D.sobe).some(poly => inPoly(p, grow(poly, 12))));
+const containsPt = (it, p) => inPoly(p, corners(it));
+const level = it => ["napa", "zid", "kanal"].includes(it.vrsta) || it.z >= 1200 ? "zid" : it.z >= 100 ? "gore" : "pod";
+
+// ---------- crtanje
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const pts = poly => poly.map(([x, y]) => `${x},${-y}`).join(" ");
+let gItems, gTags, gRaz, gVod, gMj, mjere = [], mjA = null, mjB = null;
+function buildStatic() {
+  svg.textContent = "";
+  const gGrid = el("g", {}, svg);
+  const all = D.zidovi.flat();
+  const minx = Math.min(...all.map(p => p[0])) - 1500, maxx = Math.max(...all.map(p => p[0])) + 1500;
+  const miny = Math.min(...all.map(p => p[1])) - 1500, maxy = Math.max(...all.map(p => p[1])) + 1500;
+  for (let x = Math.floor(minx / 500) * 500; x <= maxx; x += 500) el("line", {x1: x, y1: -miny, x2: x, y2: -maxy, class: "gridl", "stroke-width": x % 1000 ? 4 : 8}, gGrid);
+  for (let y = Math.floor(miny / 500) * 500; y <= maxy; y += 500) el("line", {x1: minx, y1: -y, x2: maxx, y2: -y, class: "gridl", "stroke-width": y % 1000 ? 4 : 8}, gGrid);
+  for (const [k, poly] of Object.entries(D.sobe)) {
+    el("polygon", {points: pts(poly), class: "room"}, svg);
+    const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+    const t = el("text", {x: cx, y: -cy, class: "roomname"}, svg); t.textContent = SOBE[k];
+  }
+  D.crte.forEach(l => el("line", {x1: l[0][0], y1: -l[0][1], x2: l[1][0], y2: -l[1][1], class: "ctx"}, svg));
+  D.zidovi.forEach(z => el("polygon", {points: pts(z), class: "wall"}, svg));
+  D.vrata.forEach(v => el("line", {x1: v.a[0], y1: -v.a[1], x2: v.b[0], y2: -v.b[1], class: "door", "stroke-dasharray": "60 40"}, svg));
+  gItems = el("g", {}, svg); gTags = el("g", {}, svg); gVod = el("g", {class: "vodilice"}, svg); gRaz = el("g", {class: "raz"}, svg); gMj = el("g", {class: "mjere"}, svg);
+}
+function buildItems() {
+  if (view) paleta();
+  gItems.textContent = ""; gTags.textContent = "";
+  [...items].sort((a, b) => a.z - b.z || (b.w * b.d) - (a.w * a.d)).forEach(it => {
+    const g = el("g", {"data-id": it.id}, gItems);
+    it._r = el("rect", {class: "b", rx: 8}, g);
+    it._f = el("line", {class: "front"}, g);
+    it._ti = el("title", {}, g);
+    it._g = g;
+    it._t = el("text", {class: "naziv"}, gTags);
+    g.addEventListener("pointerdown", e => pick(e, it));
+  });
+  place();
+}
+// namjerni preklopi: kanta ispod stola 12, sadržaj hladne komore, kanali jedan u drugom i u napi
+const dopusteno = (a, b) => [a, b].some(o => o.okvir) || (a.vrsta === "kanal" && b.vrsta === "kanal") || [a.vrsta, b.vrsta].sort().join() === "kanal,napa"
+  || (a.oz === "18" && b.oz === "12") || (a.oz === "12" && b.oz === "18");
+function natpis(it) {                                              // naziv u bloku: prelomljen na širinu bloka, sitni blokovi samo oznaka
+  const t = it._t, B = aabb(it), bw = B.x1 - B.x0, bh = B.y1 - B.y0, lv = level(it), zid = lv === "zid";
+  t.textContent = "";
+  const pokriven = items.some(o => o !== it && level(o) === "gore" && containsPt(it, [o.x, o.y]));
+  let redovi = [it.oz], n = Math.max(4, Math.floor(bw / 47));
+  if ($("o-ime").checked && !zid && bw >= 399 && bh >= 399 && !pokriven && !it.okvir) {
+    const rij = (it.oz + " " + it.naziv).split(" "); redovi = [""];
+    rij.forEach(r => { const z = redovi[redovi.length - 1]; if (z && (z + " " + r).length > n) redovi.push(r); else redovi[redovi.length - 1] = z ? z + " " + r : r; });
+    const max = Math.max(1, Math.floor(bh / 95) - 1); if (redovi.length > max) { redovi = redovi.slice(0, max); redovi[max - 1] += "…"; }
+    redovi.push(Math.round(it.w) + "×" + Math.round(it.d));
+  }
+  let x = it.x, y = it.y;
+  if (zid) { x = B.x0 + 110; y = B.y0 + 60; if (it.vrsta === "kanal") { x = it.x; y = it.y; } }
+  else if (pokriven) { x = B.x0 + 90; y = B.y1 - 80; }
+  else if (it.okvir) { x = it.x; y = it.y; }
+  const y0 = -y - (redovi.length - 1) * 46 + 30;
+  redovi.forEach((r, i) => { const s = el("tspan", {x, y: y0 + i * 92}, t); s.textContent = r; if (i && i === redovi.length - 1) s.setAttribute("class", "mj"); });
+}
+function aabb(o) { const c = corners(o), X = c.map(p => p[0]), Y = c.map(p => p[1]); return {x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y)}; }
+function unija(os) { const b = os.map(aabb); return {x0: Math.min(...b.map(q => q.x0)), x1: Math.max(...b.map(q => q.x1)), y0: Math.min(...b.map(q => q.y0)), y1: Math.max(...b.map(q => q.y1))}; }
+// zidovi oko točke: prva sjecišta zrake s rubom prostorije -> {x0, x1, y0, y1} (slobodno područje)
+function zidOko(soba, x, y) {
+  const P = D.sobe[soba]; const r = {x0: -1e9, x1: 1e9, y0: -1e9, y1: 1e9}; if (!P) return r;
+  for (let i = 0; i < P.length; i++) {
+    const [xa, ya] = P[i], [xb, yb] = P[(i + 1) % P.length];
+    if ((ya > y) !== (yb > y)) { const q = xa + (y - ya) * (xb - xa) / (yb - ya); if (q <= x) r.x0 = Math.max(r.x0, q); else r.x1 = Math.min(r.x1, q); }
+    if ((xa > x) !== (xb > x)) { const q = ya + (x - xa) * (yb - ya) / (xb - xa); if (q <= y) r.y0 = Math.max(r.y0, q); else r.y1 = Math.min(r.y1, q); }
+  }
+  return r;
+}
+function zidB(soba, B) {                                            // najuži slobodni prostor za cijeli pravokutnik (kosi zidovi)
+  const cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2, v = [.02, .5, .98].flatMap(k => [zidOko(soba, cx, B.y0 + k * (B.y1 - B.y0)), zidOko(soba, B.x0 + k * (B.x1 - B.x0), cy)]);
+  return {x0: Math.max(...v.map(q => q.x0)), x1: Math.min(...v.map(q => q.x1)), y0: Math.max(...v.map(q => q.y0)), y1: Math.min(...v.map(q => q.y1))};
+}
+function razmaci() {
+  gRaz.textContent = ""; if (!$("o-raz").checked || !sel.size) return;
+  const os = items.filter(o => sel.has(o.id)); if (!os.length || os.every(o => o.vrsta === "kanal")) return;
+  const B = unija(os), z0 = Math.min(...os.map(o => o.z)), z1 = Math.max(...os.map(o => o.z + o.h)), cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2;
+  const soba = Object.keys(D.sobe).find(k => inPoly([cx, cy], D.sobe[k])); if (!soba) return;
+  const g = zidB(soba, B), r = {x0: [g.x0, cy], x1: [g.x1, cy], y0: [g.y0, cx], y1: [g.y1, cx]};
+  items.forEach(o => {
+    if (sel.has(o.id) || o.h <= 0 || o.okvir || !(o.z < z1 - 2 && z0 < o.z + o.h - 2) || !inPoly([o.x, o.y], D.sobe[soba])) return;
+    const b = aabb(o), my = [Math.max(b.y0, B.y0), Math.min(b.y1, B.y1)], mx = [Math.max(b.x0, B.x0), Math.min(b.x1, B.x1)];
+    if (my[1] - my[0] > 20) { const m = (my[0] + my[1]) / 2; if (b.x1 <= B.x0 + 3 && b.x1 > r.x0[0]) r.x0 = [b.x1, m]; if (b.x0 >= B.x1 - 3 && b.x0 < r.x1[0]) r.x1 = [b.x0, m]; }
+    if (mx[1] - mx[0] > 20) { const m = (mx[0] + mx[1]) / 2; if (b.y1 <= B.y0 + 3 && b.y1 > r.y0[0]) r.y0 = [b.y1, m]; if (b.y0 >= B.y1 - 3 && b.y0 < r.y1[0]) r.y1 = [b.y0, m]; }
+  });
+  for (const k of ["x0", "x1", "y0", "y1"]) {
+    const raz = Math.round(Math.abs(r[k][0] - B[k])); if (raz < 8 || raz > 20000) continue;
+    const u = el("g", {class: raz > 60 && raz < 900 ? "usko" : ""}, gRaz), vod = k[0] === "x", a = B[k], b = r[k][0], m = r[k][1];
+    el("line", vod ? {x1: a, x2: b, y1: -m, y2: -m} : {x1: m, x2: m, y1: -a, y2: -b}, u);
+    const t = el("text", vod ? {x: (a + b) / 2, y: -m - 65} : {x: m, y: -(a + b) / 2}, u); t.textContent = raz;
+  }
+}
+// magnet: rubovi skupine -> zid ili rub susjeda (dodir ili poravnanje); vraća ispravak pomaka
+function magnet(B, izuzmi, z0, z1) {
+  const tol = 9 * view.w / Math.max(1, svg.clientWidth), cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2; let dx = null, dy = null, gx, gy;
+  const px = (raz, g) => { if (Math.abs(raz) < tol && (dx === null || Math.abs(raz) < Math.abs(dx) - .5)) { dx = raz; gx = g; } }, py = (raz, g) => { if (Math.abs(raz) < tol && (dy === null || Math.abs(raz) < Math.abs(dy) - .5)) { dy = raz; gy = g; } };
+  const soba = Object.keys(D.sobe).find(k => inPoly([cx, cy], D.sobe[k]));
+  if (soba) { const g = zidB(soba, B); px(g.x0 - B.x0, g.x0); px(g.x1 - B.x1, g.x1); py(g.y0 - B.y0, g.y0); py(g.y1 - B.y1, g.y1); }
+  items.forEach(o => {
+    if (izuzmi.has(o.id) || o.okvir || o.vrsta === "slivnik" || !vidljiv(o)) return;
+    const b = aabb(o), blizuY = b.y0 < B.y1 + 300 && b.y1 > B.y0 - 300, blizuX = b.x0 < B.x1 + 300 && b.x1 > B.x0 - 300, uz = o.z < z1 && z0 < o.z + o.h;
+    if (blizuY) { if (uz) { px(b.x1 - B.x0, b.x1); px(b.x0 - B.x1, b.x0); } px(b.x0 - B.x0, b.x0); px(b.x1 - B.x1, b.x1); }
+    if (blizuX) { if (uz) { py(b.y1 - B.y0, b.y1); py(b.y0 - B.y1, b.y0); } py(b.y0 - B.y0, b.y0); py(b.y1 - B.y1, b.y1); }
+  });
+  gVod.textContent = "";
+  if (dx !== null) el("line", {x1: gx, x2: gx, y1: -(cy - 1500), y2: -(cy + 1500), class: "vod"}, gVod);
+  if (dy !== null) el("line", {x1: cx - 1500, x2: cx + 1500, y1: -gy, y2: -gy, class: "vod"}, gVod);
+  return [dx, dy];
+}
+function place() {
+  const clash = new Set(), warns = [];
+  const solid = items.filter(i => i.h > 0);
+  for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++)
+    if (!dopusteno(solid[i], solid[j]) && zOverlap(solid[i], solid[j]) && overlap2d(solid[i], solid[j])) { clash.add(solid[i].id); clash.add(solid[j].id); }
+  items.forEach(it => {
+    it._r.setAttribute("x", -it.w / 2); it._r.setAttribute("y", -it.d / 2); it._r.setAttribute("width", it.w); it._r.setAttribute("height", it.d);
+    it._f.setAttribute("x1", -it.w / 2 + 20); it._f.setAttribute("x2", it.w / 2 - 20); it._f.setAttribute("y1", it.d / 2 - 17); it._f.setAttribute("y2", it.d / 2 - 17);
+    it._ti.textContent = `${it.oz} · ${it.naziv} · ${it.z}–${it.z + it.h} mm`;
+    it._g.setAttribute("transform", `translate(${it.x},${-it.y}) rotate(${-it.rot})`);
+    const lv = level(it), off = filt !== "sve" && lv !== filt;
+    natpis(it);
+    const out = lv === "pod" && it.vrsta !== "slivnik" && !inside(it);
+    it._g.setAttribute("class", `it ${it.vrsta} ${lv === "gore" ? "gore" : ""} ${off ? "off" : ""} ${sel.has(it.id) ? "sel" : ""} ${clash.has(it.id) ? "clash" : ""} ${out ? "outside" : ""} ${it.okvir ? "okvir" : ""}`);
+    it._t.style.opacity = off ? .25 : 1;
+    if (out) warns.push(`${it.oz}: izvan prostorije`);
+  });
+  const named = [...new Set([...clash].map(id => items.find(i => i.id === id).oz))];
+  if (named.length) warns.unshift(`Sudar (tlocrt i visina): ${named.join(", ")}`);
+  const w = $("warns"); w.textContent = "";
+  warns.forEach(t => { const d = document.createElement("div"); d.textContent = t; w.appendChild(d); });
+  showSel(); drawStack(); razmaci();
+}
+
+// ---------- presjek po visini na odabranom mjestu
+function drawStack() {
+  stackSvg.textContent = "";
+  const it = items.find(i => i.id === selId);
+  const W = 296, H = 170, top = 2800, ax = 34, y = z => H - 14 - z / top * (H - 24);
+  for (let z = 0; z <= top; z += 500) {
+    el("line", {x1: ax, x2: W, y1: y(z), y2: y(z), class: "st-grid"}, stackSvg);
+    const t = el("text", {x: ax - 4, y: y(z) + 3, class: "st-ax", "text-anchor": "end"}, stackSvg); t.textContent = z;
+  }
+  if (!it) { const t = el("text", {x: W / 2 + 15, y: H / 2, class: "st-ax", "text-anchor": "middle"}, stackSvg); t.textContent = "Odaberi element"; return; }
+  const col = items.filter(o => o === it || overlap2d(o, it)).sort((a, b) => a.z - b.z || a.h - b.h);
+  const bw = (W - ax - 8) / Math.max(1, col.length);
+  const css = getComputedStyle(document.documentElement);
+  const kolor = v => css.getPropertyValue({hladno: "--cold", toplo: "--hot", voda: "--water", zid: "--wallitem", napa: "--hood", kanal: "--out", novo: "--new"}[v] || "--neutral").trim();
+  col.forEach((o, i) => {
+    const x = ax + 4 + i * bw, h0 = y(o.z), h1 = y(Math.min(top, o.z + Math.max(o.h, 15)));
+    const c = kolor(o.vrsta);
+    el("rect", {x, y: h1, width: bw - 4, height: Math.max(2, h0 - h1), fill: c, "fill-opacity": o === it ? .55 : .25, stroke: c, class: "st-bar"}, stackSvg);
+    const t = el("text", {x: x + (bw - 4) / 2, y: Math.max(10, h1 - 3), class: "st-txt", "text-anchor": "middle"}, stackSvg); t.textContent = o.oz;
+  });
+}
+
+// ---------- pogled
+function setView(v) { view = v; svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); crtajMjere(); }
+function fit(which) {
+  const ps = which === "kuhinje" ? [...D.sobe.prep, ...D.sobe.pekara, ...D.sobe.praona] : D.sobe[which];
+  const xs = ps.map(p => p[0]), ys = ps.map(p => -p[1]), m = 700;
+  let x = Math.min(...xs) - m, y = Math.min(...ys) - m, w = Math.max(...xs) - x + m, h = Math.max(...ys) - y + m;
+  const r = svg.clientWidth / Math.max(1, svg.clientHeight);
+  if (w / h < r) { const nw = h * r; x -= (nw - w) / 2; w = nw; } else { const nh = w / r; y -= (nh - h) / 2; h = nh; }
+  setView({x, y, w, h});
+}
+function toSvg(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+function zoom(f, cx, cy) {
+  if (cx === undefined) { cx = view.x + view.w / 2; cy = view.y + view.h / 2; }
+  setView({x: cx - (cx - view.x) * f, y: cy - (cy - view.y) * f, w: view.w * f, h: view.h * f});
+}
+svg.addEventListener("wheel", e => { e.preventDefault(); const p = toSvg(e); zoom(e.deltaY > 0 ? 1.12 : 1 / 1.12, p.x, p.y); }, {passive: false});
+let pan = null, drag = null, box = null;
+// ---------- mjerenje: hvata kutove i rubove blokova i zidova; blizu vodoravnog/okomitog (ili uz Shift) mjera je ravna
+function hvat(e) {
+  const q = toSvg(e), tol = 11 * view.w / Math.max(1, svg.clientWidth); let x = q.x, y = -q.y, os = "";
+  const P = [...items.filter(o => vidljiv(o)).map(corners), ...Object.values(D.sobe), ...D.zidovi];
+  let naj = tol, r = null;
+  const A = mjA; if (A) { const dx = Math.abs(x - A[0]), dy = Math.abs(y - A[1]); if (e.shiftKey) os = dx > dy ? "x" : "y"; }
+  if (!os) for (const K of P) for (const k of K) { const d = Math.hypot(k[0] - x, k[1] - y); if (d < naj) { naj = d; r = k; } }
+  if (r) return [r[0], r[1], 1];
+  if (A && !os) { if (Math.abs(y - A[1]) < tol) os = "x"; else if (Math.abs(x - A[0]) < tol) os = "y"; }
+  if (os === "x") y = A[1]; if (os === "y") x = A[0];
+  naj = tol;
+  for (const K of P) for (let i = 0; i < K.length; i++) {
+    const [xa, ya] = K[i], [xb, yb] = K[(i + 1) % K.length], dx = xb - xa, dy = yb - ya; let s;
+    if (os === "x") { if (Math.abs(dy) < 1) continue; s = (y - ya) / dy; } else if (os === "y") { if (Math.abs(dx) < 1) continue; s = (x - xa) / dx; }
+    else { const L = dx * dx + dy * dy; if (!L) continue; s = ((x - xa) * dx + (y - ya) * dy) / L; }
+    if (s < 0 || s > 1) continue;
+    const px = xa + s * dx, py = ya + s * dy, d = Math.hypot(px - x, py - y); if (d < naj) { naj = d; r = [px, py, 1]; }
+  }
+  return r || [x, y, 0];
+}
+function crtajMjere() {
+  if (!gMj) return; gMj.textContent = ""; const k = view.w / Math.max(1, svg.clientWidth);        // veličina stalna na zaslonu
+  const crta = (a, b) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return;
+    el("line", {x1: a[0], y1: -a[1], x2: b[0], y2: -b[1], style: `stroke-width:${2 * k}`}, gMj); [a, b].forEach(q => el("circle", {cx: q[0], cy: -q[1], r: 4 * k}, gMj));
+    const t = el("text", {x: (a[0] + b[0]) / 2, y: -(a[1] + b[1]) / 2 - (Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) ? 13 * k : 0), style: `font-size:${15 * k}px;stroke-width:${5 * k}px`}, gMj); t.textContent = Math.round(L);
+  };
+  mjere.forEach(m => crta(m[0], m[1])); if (mjA && mjB) crta(mjA, mjB); else if (mjA) el("circle", {cx: mjA[0], cy: -mjA[1], r: 4 * k}, gMj);
+  if (mode === "mjeri" && mjB && mjB[2]) el("circle", {cx: mjB[0], cy: -mjB[1], r: 8 * k, class: "cilj", style: `stroke-width:${2 * k}`}, gMj);
+  $("mj-brisi").hidden = !mjere.length;
+}
+function zavrsiMjeru(e) { const b = hvat(e); if (Math.hypot(b[0] - mjA[0], b[1] - mjA[1]) >= 1) { mjere.push([mjA.slice(0, 2), b.slice(0, 2)]); markDirty(); } mjA = mjB = null; crtajMjere(); }
+let mjS = null;
+const vidljiv = o => !(filt !== "sve" && level(o) !== filt);
+function startPan(e) {
+  pan = {sx: e.clientX, sy: e.clientY, v: {...view}, k: view.w / svg.clientWidth};
+  svg.setPointerCapture(e.pointerId); svg.classList.add("panning");
+}
+svg.addEventListener("pointerdown", e => {
+  if (e.button === 1 || spaceDown || mode === "ruka") { e.preventDefault(); startPan(e); return; }   // srednja tipka / Space / Ruka: pogled
+  if (mode === "mjeri") {
+    if (e.button !== 0) return; e.preventDefault(); svg.setPointerCapture(e.pointerId);
+    if (mjA) { zavrsiMjeru(e); mjS = null; } else { mjA = hvat(e); mjB = null; mjS = [e.clientX, e.clientY]; crtajMjere(); } return;
+  }
+  if (e.target.closest("[data-id]")) return;
+  const p = toSvg(e);                                              // okvir odabira (kao u CAD-u)
+  box = {x0: p.x, y0: p.y, sx: e.clientX, sy: e.clientY, add: e.shiftKey || e.ctrlKey || e.metaKey, r: el("rect", {class: "marquee"}, svg)};
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener("pointermove", e => {
+  if (pan) setView({...pan.v, x: pan.v.x - (e.clientX - pan.sx) * pan.k, y: pan.v.y - (e.clientY - pan.sy) * pan.k});
+  else if (box) {
+    const p = toSvg(e), x = Math.min(p.x, box.x0), y = Math.min(p.y, box.y0);
+    box.x1 = p.x; box.y1 = p.y;
+    Object.entries({x, y, width: Math.abs(p.x - box.x0), height: Math.abs(p.y - box.y0)}).forEach(([k, v]) => box.r.setAttribute(k, v));
+    box.r.setAttribute("class", "marquee" + (p.x < box.x0 ? " cross" : ""));
+  }
+  else if (drag) moveDrag(e);
+  else if (mode === "mjeri") { mjB = hvat(e); crtajMjere(); }
+});
+function endBox(e) {
+  const b = box; box = null; b.r.remove();
+  if (b.x1 === undefined || Math.hypot(e.clientX - b.sx, e.clientY - b.sy) < 6) { if (!b.add) select(null); return; }
+  const cross = b.x1 < b.x0;                                       // zdesna nalijevo: sve što okvir dotakne
+  const xa = Math.min(b.x0, b.x1), xb = Math.max(b.x0, b.x1), ya = -Math.max(b.y0, b.y1), yb = -Math.min(b.y0, b.y1);
+  const okvir = {x: (xa + xb) / 2, y: (ya + yb) / 2, w: xb - xa, d: yb - ya, rot: 0};
+  const hit = items.filter(o => vidljiv(o) && (cross ? overlap2d(o, okvir)
+    : corners(o).every(([x, y]) => x >= xa && x <= xb && y >= ya && y <= yb)));
+  if (!b.add) sel = new Set();
+  hit.forEach(o => sel.add(o.id));
+  selId = hit.length ? hit[hit.length - 1].id : (sel.size ? [...sel].pop() : null);
+  place(); fillOn();
+}
+const endPointer = e => {
+  if (mode === "mjeri" && mjS && !pan) { if (e.type === "pointerup" && Math.hypot(e.clientX - mjS[0], e.clientY - mjS[1]) > 8) zavrsiMjeru(e); mjS = null; return; }   // povlačenje = cijela mjera odjednom
+  pan = null; svg.classList.remove("panning");
+  if (box) { endBox(e); return; }
+  if (gVod) gVod.textContent = "";
+  if (drag) { if (drag.moved) markDirty(); else undoStack.pop(), undoBtn(); drag = null; }
+};
+svg.addEventListener("pointerup", endPointer); svg.addEventListener("pointercancel", endPointer);
+svg.addEventListener("auxclick", e => e.preventDefault());
+["odabir", "ruka", "mjeri"].forEach(k => $("m-" + k).onclick = () => {
+  mode = k; mjA = mjB = mjS = null; crtajMjere(); svg.classList.toggle("mjeri", k === "mjeri"); ["odabir", "ruka", "mjeri"].forEach(j => $("m-" + j).setAttribute("aria-pressed", j === k)); svg.classList.toggle("ruka", k === "ruka"); svg.classList.toggle("odabir", k === "odabir");
+});
+svg.classList.add("odabir");
+$("mj-brisi").onclick = () => { mjere = []; mjA = mjB = null; crtajMjere(); markDirty(); };
+document.addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { spaceDown = true; e.preventDefault(); } });
+document.addEventListener("keyup", e => { if (e.code === "Space") spaceDown = false; });
+$("z-in").onclick = () => zoom(1 / 1.25); $("z-out").onclick = () => zoom(1.25); $("z-fit").onclick = () => fit(curRoom);
+["kuhinje", "prep", "pekara", "praona", "hladnjaca"].forEach(k => $("v-" + k).onclick = () => {
+  curRoom = k; ["kuhinje", "prep", "pekara", "praona", "hladnjaca"].forEach(j => $("v-" + j).setAttribute("aria-pressed", j === k)); fit(k);
+});
+["sve", "pod", "gore", "zid"].forEach(k => $("f-" + k).onclick = () => {
+  filt = k; ["sve", "pod", "gore", "zid"].forEach(j => $("f-" + j).setAttribute("aria-pressed", j === k)); place();
+});
+
+// ---------- odabir (ponovni klik na isto mjesto bira element ispod) i povlačenje
+let lastPick = null;
+const snap = v => $("o-snap").checked ? Math.round(v / 10) * 10 : Math.round(v);
+function kids(it) {
+  if (it.okvir) return items.filter(o => o !== it && containsPt(it, [o.x, o.y]));      // hladna komora nosi regale
+  if (!$("o-kids").checked) return [];
+  const topZ = it.z + it.h;
+  return items.filter(o => o !== it && o.z >= topZ - 5 && o.z <= topZ + 400 && containsPt(it, [o.x, o.y]) && level(o) !== "zid");
+}
+// skupina za pomicanje: odabrani + ono što stoji na njima (bez dvostrukih)
+function skupina() {
+  const s = new Set(items.filter(o => sel.has(o.id)));
+  [...s].forEach(o => kids(o).forEach(k => s.add(k)));
+  return [...s];
+}
+function pick(e, it) {
+  if (e.button === 1 || spaceDown || mode !== "odabir") return;      // pogled: obrađuje svg
+  e.stopPropagation();
+  const p = toSvg(e), mp = [p.x, -p.y];
+  const vis = items.filter(o => vidljiv(o) && containsPt(o, mp))
+    .sort((a, b) => (level(a) === "zid") - (level(b) === "zid") || !!a.okvir - !!b.okvir || (b.z + b.h) - (a.z + a.h));   // uređaj ima prednost pred napom, policom i kanalom iznad njega
+  let target = vis[0] || it;
+  if (e.shiftKey || e.ctrlKey || e.metaKey) {                      // dodaj / oduzmi iz odabira
+    if (sel.has(target.id)) { sel.delete(target.id); selId = sel.size ? [...sel].pop() : null; }
+    else { sel.add(target.id); selId = target.id; }
+    place(); fillOn(); return;
+  }
+  if (!(sel.has(target.id) && sel.size > 1)) {                     // klik na neodabrani: samo on (ponovni klik bira element ispod)
+    if (lastPick && Math.hypot(lastPick.x - e.clientX, lastPick.y - e.clientY) < 6 && vis.length > 1) {
+      const i = vis.findIndex(o => o.id === selId); target = vis[(i + 1) % vis.length];
+    }
+    select(target.id);
+  }
+  lastPick = {x: e.clientX, y: e.clientY};
+  pushUndo();
+  const anchor = target;
+  drag = {ox: anchor.x, oy: anchor.y, px: p.x, py: -p.y, moved: false, all: skupina().map(o => ({o, x: o.x, y: o.y}))};
+  svg.setPointerCapture(e.pointerId);
+}
+function moveDrag(e) {
+  const p = toSvg(e), dx = p.x - drag.px, dy = -p.y - drag.py;
+  if (!drag.moved && Math.hypot(dx, dy) < 15) return;
+  drag.moved = true;
+  let mx = snap(drag.ox + dx) - drag.ox, my = snap(drag.oy + dy) - drag.oy;     // pomak sidra po mreži, isti za cijelu skupinu
+  gVod.textContent = "";
+  if ($("o-mag").checked && !e.altKey) {
+    drag.all.forEach(a => { a.o.x = a.x + dx; a.o.y = a.y + dy; });
+    const nosi = items.filter(o => sel.has(o.id)), [kx, ky] = magnet(unija(nosi), new Set(drag.all.map(a => a.o.id)), Math.min(...nosi.map(o => o.z)), Math.max(...nosi.map(o => o.z + o.h)));
+    if (kx !== null) mx = dx + kx; if (ky !== null) my = dy + ky;
+  }
+  drag.all.forEach(a => { a.o.x = a.x + mx; a.o.y = a.y + my; });
+  place();
+}
+function select(id) { selId = id; sel = new Set(id ? [id] : []); place(); fillOn(); }
+function grupa(fn) {                                               // promjena cijele skupine (pomak, zakret)
+  if (!sel.size) return;
+  pushUndo(); fn(skupina()); place(); markDirty();
+}
+function zakreniGrupu(da) {
+  grupa(G => {
+    const os = items.filter(o => sel.has(o.id)), xs = os.flatMap(o => corners(o).map(c => c[0])), ys = os.flatMap(o => corners(o).map(c => c[1]));
+    const cx = snap((Math.min(...xs) + Math.max(...xs)) / 2), cy = snap((Math.min(...ys) + Math.max(...ys)) / 2), r = rad(da);
+    G.forEach(o => { const rx = o.x - cx, ry = o.y - cy;
+      o.x = cx + rx * Math.cos(r) - ry * Math.sin(r); o.y = cy + rx * Math.sin(r) + ry * Math.cos(r); o.rot = ((o.rot + da) % 360 + 360) % 360; });
+  });
+}
+
+// ---------- svojstva
+function showSel() {
+  sel = new Set([...sel].filter(id => items.some(i => i.id === id)));
+  if (selId && !sel.has(selId)) selId = sel.size ? [...sel].pop() : null;
+  const vise = sel.size > 1;
+  $("selgroup").hidden = !vise;
+  if (vise) {
+    const os = items.filter(o => sel.has(o.id));
+    $("selempty").hidden = true; $("selbody").hidden = true;
+    $("g-name").textContent = `Odabrano ${os.length} elemenata`;
+    $("g-meta").textContent = "oznake " + [...new Set(os.map(o => o.oz))].join(", ");
+    return;
+  }
+  const it = items.find(i => i.id === selId);
+  $("selempty").hidden = !!it; $("selbody").hidden = !it;
+  if (!it) return;
+  if (document.activeElement !== $("s-name")) $("s-name").value = it.naziv;
+  $("s-meta").textContent = `oznaka ${it.oz} · ${(SOBE[roomOf(it)] || "").toLowerCase()}`;
+  for (const k of ["x", "y", "w", "d", "z", "h"]) if (document.activeElement !== $("s-" + k)) $("s-" + k).value = Math.round(it[k]);
+  if (document.activeElement !== $("s-rot")) $("s-rot").value = Math.round(it.rot * 100) / 100;
+  $("s-top").textContent = `vrh ${Math.round(it.z + it.h)}`;
+}
+function fillOn() {
+  const it = items.find(i => i.id === selId), s = $("s-on"); s.textContent = "";
+  if (!it) return;
+  const near = items.filter(o => o !== it && level(o) !== "zid" && o.h > 0)
+    .map(o => ({o, d: Math.hypot(o.x - it.x, o.y - it.y)})).sort((a, b) => a.d - b.d).slice(0, 14);
+  near.forEach(({o}) => { const op = document.createElement("option"); op.value = o.id; op.textContent = `${o.oz} · ${o.naziv.slice(0, 46)} (vrh ${o.z + o.h})`; s.appendChild(op); });
+}
+function edit(fn, withKids = true) {
+  const it = items.find(i => i.id === selId); if (!it) return;
+  pushUndo();
+  const ks = withKids ? kids(it) : [], x0 = it.x, y0 = it.y, r0 = it.rot, z0 = it.z, h0 = it.h;
+  fn(it);
+  const dr = rad(it.rot - r0), dz = (it.z + it.h) - (z0 + h0);
+  ks.forEach(k => { const rx = k.x - x0, ry = k.y - y0;
+    k.x = it.x + rx * Math.cos(dr) - ry * Math.sin(dr); k.y = it.y + rx * Math.sin(dr) + ry * Math.cos(dr);
+    k.rot = ((k.rot + it.rot - r0) % 360 + 360) % 360; k.z += dz; });
+  place(); markDirty();
+}
+for (const k of ["x", "y", "w", "d", "z", "h"]) $("s-" + k).onchange = e => { const v = +e.target.value; if (isFinite(v)) edit(it => it[k] = (k === "w" || k === "d") ? Math.max(20, v) : (k === "z" || k === "h") ? Math.max(0, v) : v, k !== "w" && k !== "d"); };
+$("s-rot").onchange = e => edit(it => it.rot = (((+e.target.value) % 360) + 360) % 360);
+$("s-name").onchange = e => edit(it => it.naziv = e.target.value.trim() || it.naziv, false);
+$("s-ccw").onclick = () => edit(it => it.rot = (it.rot + 90) % 360);
+$("s-cw").onclick = () => edit(it => it.rot = (it.rot + 270) % 360);
+$("s-kosi").onclick = () => edit(it => it.rot = D.kut_kosi);
+$("s-onbtn").onclick = () => {
+  const base = items.find(i => i.id === $("s-on").value); if (!base) return;
+  edit(it => { it.x = base.x; it.y = base.y; it.rot = base.rot; it.z = base.z + base.h; });
+};
+$("s-floor").onclick = () => edit(it => it.z = 0);
+$("s-reset").onclick = () => { const it = items.find(i => i.id === selId); if (it && POC[it.id]) edit(o => Object.assign(o, POC[o.id]), false); };
+$("s-dup").onclick = () => {
+  const it = items.find(i => i.id === selId); if (!it) return;
+  pushUndo();
+  const n = {...it, id: "n" + Date.now().toString(36), x: it.x + 200, y: it.y - 200, novo: true};
+  delete n._g; delete n._t; delete n._r; delete n._f; delete n._tt; delete n._ti;
+  items.push(n); buildItems(); select(n.id); markDirty();
+};
+function remove() {
+  if (!sel.size) return;
+  pushUndo(); items = items.filter(i => !sel.has(i.id)); sel = new Set(); selId = null; buildItems(); markDirty();
+}
+$("s-del").onclick = remove;
+$("g-del").onclick = remove;
+$("g-none").onclick = () => select(null);
+$("g-ccw").onclick = () => zakreniGrupu(90);
+$("g-cw").onclick = () => zakreniGrupu(-90);
+$("g-dup").onclick = () => {
+  if (!sel.size) return;
+  pushUndo();
+  const t = Date.now().toString(36), nove = items.filter(o => sel.has(o.id)).map((o, i) => {
+    const n = {...o, id: "n" + t + i, x: o.x + 200, y: o.y - 200, novo: true};
+    delete n._g; delete n._t; delete n._r; delete n._f; delete n._tt; delete n._ti; return n;
+  });
+  items.push(...nove); buildItems(); sel = new Set(nove.map(n => n.id)); selId = nove[nove.length - 1].id; place(); fillOn(); markDirty();
+};
+// ---------- paleta: povuci blok na tlocrt ili klikni (ide u sredinu pogleda)
+const NOVI = [["Neutralni element", 400, 900, 900, "neutral"], ["Neutralni element", 800, 900, 900, "neutral"], ["Radni stol", 1000, 700, 900, "neutral"], ["Stol s koritom", 1200, 700, 900, "voda"],
+  ["Rashladni stol, 2 vrata", 1280, 700, 900, "hladno"], ["Rashladni stol, 3 vrata", 1730, 700, 900, "hladno"], ["Rashladni stol, 4 vrata", 2180, 700, 900, "hladno"],
+  ["Regal", 1000, 500, 1800, "neutral"], ["Zidna polica", 1200, 300, 40, "zid", 1500], ["Napa", 2000, 1100, 450, "napa", 2000], ["Kanal odsisa", 1000, 400, 300, "kanal", 2150], ["Prazan blok", 600, 600, 900, "novo"]];
+function paleta() {
+  const P = $("pal"); P.textContent = "";
+  const red = (b, f) => {
+    const k = document.createElement("button"), i = document.createElement("i"), c = document.createElement("b"), t = document.createElement("span"), m = document.createElement("small"), s = 32 / Math.max(b.w, b.d);
+    const boja = {hladno: "cold", toplo: "hot", voda: "water", zid: "wallitem", napa: "hood", kanal: "out", novo: "new"}[b.vrsta] || "neutral";
+    c.style.cssText = `width:${Math.max(6, b.w * s)}px;height:${Math.max(6, b.d * s)}px;border-color:var(--${boja})`; i.append(c);
+    t.textContent = (b.oz ? b.oz + " · " : "") + b.naziv; m.textContent = `${b.w}×${b.d}×${b.h}`; t.append(m); k.append(i, t); P.append(k);
+    k.addEventListener("pointerdown", e => {
+      e.preventDefault(); k.setPointerCapture(e.pointerId); const g = document.createElement("div"), q = svg.clientWidth / view.w; let mak = false;
+      g.className = "ghost"; g.style.width = b.w * q + "px"; g.style.height = b.d * q + "px";
+      const mv = v => { if (!mak && Math.hypot(v.clientX - e.clientX, v.clientY - e.clientY) < 6) return; if (!mak) { mak = true; document.body.append(g); } g.style.left = v.clientX + "px"; g.style.top = v.clientY + "px"; };
+      const up = v => { k.removeEventListener("pointermove", mv); k.removeEventListener("pointerup", up); k.removeEventListener("pointercancel", up); g.remove(); if (v.type === "pointercancel") return;
+        const r = svg.getBoundingClientRect(), u = v.clientX > r.left && v.clientX < r.right && v.clientY > r.top && v.clientY < r.bottom;
+        if (mak && !u) return; const p = mak ? toSvg(v) : {x: view.x + view.w / 2, y: view.y + view.h / 2}; f(p.x, -p.y); };
+      k.addEventListener("pointermove", mv); k.addEventListener("pointerup", up); k.addEventListener("pointercancel", up);
+    });
+    k.addEventListener("keydown", e => { if (e.key === "Enter") f(view.x + view.w / 2, -(view.y + view.h / 2)); });
+  };
+  const dodaj = (o, x, y) => { pushUndo(); const n = {...o, x: snap(x), y: snap(y)};
+    if ($("o-mag").checked) { const [kx, ky] = magnet(aabb(n), new Set(), n.z, n.z + n.h); if (kx !== null) n.x += kx; if (ky !== null) n.y += ky; gVod.textContent = ""; }
+    items.push(n); buildItems(); select(n.id); markDirty(); };
+  const naslov = t => { const h = document.createElement("h2"); h.textContent = t; P.append(h); };
+  const van = D.items.filter(o => !items.some(i => i.id === o.id));
+  if (van.length) { naslov("Uklonjeno s crteža"); van.forEach(o => red(o, (x, y) => dodaj({...o}, x, y))); }
+  const novi = (b, x, y) => { let k = 1; while (items.some(i => i.oz === "N" + k)) k++; dodaj({...b, id: "n" + Date.now().toString(36), oz: "N" + k, soba: "prep", rot: 0, novo: true}, x, y); };
+  naslov("Novi blokovi"); NOVI.map(([naziv, w, d, h, vrsta, z = 0]) => ({naziv, w, d, h, vrsta, z})).forEach(b => red(b, (x, y) => novi(b, x, y)));
+  naslov("Još jedan isti uređaj"); const vid = new Set();
+  D.items.filter(o => !["kanal", "napa", "zid", "slivnik"].includes(o.vrsta) && !o.okvir && !vid.has(o.naziv + o.w) && vid.add(o.naziv + o.w))
+    .forEach(o => { const b = {naziv: o.naziv, w: o.w, d: o.d, h: o.h, vrsta: o.vrsta, z: o.z}; red(b, (x, y) => novi(b, x, y)); });
+}
+document.addEventListener("keydown", e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); sel = new Set(items.filter(vidljiv).map(o => o.id)); selId = [...sel].pop() || null; place(); return; }
+  if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "m") { $(mode === "mjeri" ? "m-odabir" : "m-mjeri").click(); return; }
+  if (mode === "mjeri") {
+    if (e.key === "Escape") { if (mjA) { mjA = mjB = null; crtajMjere(); } else $("m-odabir").click(); }
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); if (mjA) mjA = mjB = null; else if (mjere.length) { mjere.pop(); markDirty(); } crtajMjere(); }
+    return;
+  }
+  if (!sel.size) return;
+  const s = e.shiftKey ? 100 : 10, m = {ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, s], ArrowDown: [0, -s]}[e.key];
+  if (m) { e.preventDefault(); if (sel.size > 1) grupa(G => G.forEach(o => { o.x += m[0]; o.y += m[1]; })); else edit(it => { it.x += m[0]; it.y += m[1]; }); }
+  else if (e.key === "r" || e.key === "R") { if (sel.size > 1) zakreniGrupu(e.shiftKey ? -90 : 90); else edit(it => it.rot = (it.rot + (e.shiftKey ? 270 : 90)) % 360); }
+  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(); }
+  else if (e.key === "Escape") select(null);
+});
+
+// ---------- poništi
+const snapState = () => items.map(i => Object.fromEntries(Object.entries(i).filter(([k]) => !k.startsWith("_"))));
+function pushUndo() { undoStack.push(JSON.stringify(snapState())); if (undoStack.length > 60) undoStack.shift(); undoBtn(); }
+function undoBtn() { $("undo").disabled = !undoStack.length; }
+function undo() { if (!undoStack.length) return; items = JSON.parse(undoStack.pop()); undoBtn(); buildItems(); if (!items.find(i => i.id === selId)) selId = null; place(); markDirty(); }
+$("undo").onclick = undo;
+
+// ---------- spremanje
+const stanje = () => ({
+  items: items.map(i => ({id: i.id, oz: i.oz, naziv: i.naziv, soba: roomOf(i), x: Math.round(i.x * 10) / 10, y: Math.round(i.y * 10) / 10, z: Math.round(i.z),
+                          w: Math.round(i.w), d: Math.round(i.d), h: Math.round(i.h), rot: Math.round(i.rot * 100) / 100, vrsta: i.vrsta, novo: !!i.novo})),
+  uklonjeno: D.items.filter(o => !items.find(i => i.id === o.id)).map(o => ({id: o.id, oz: o.oz, naziv: o.naziv})),
+  mjere, napomena: $("note").value});
+function markDirty() { dirty = true; const s = $("status"); s.textContent = "Promjene se čuvaju u ovom pregledniku; za trajno spremi varijantu ili datoteku."; s.className = "status dirty";
+  try { localStorage.setItem(LS, JSON.stringify(stanje())); } catch (_) {} }
+function apply(st) {
+  if (!st || !Array.isArray(st.items)) return;
+  const base = Object.fromEntries(D.items.map(i => [i.id, i]));
+  items = st.items.filter(s => base[s.id] || s.novo).map(s => {
+    const b = base[s.id] || {vrsta: "novo", soba: s.soba || "prep"};
+    const o = {...b, ...s, vrsta: s.vrsta || b.vrsta}; for (const k of ["x", "y", "z", "w", "d", "h", "rot"]) o[k] = +o[k] || 0; return o;
+  });
+  mjere = Array.isArray(st.mjere) ? st.mjere : []; crtajMjere();
+  if (typeof st.napomena === "string") $("note").value = st.napomena;
+  buildItems();
+}
+$("note").addEventListener("input", markDirty);
+$("resetall").onclick = () => { pushUndo(); items = D.items.map(i => ({...i})); selId = null; mjere = []; crtajMjere(); buildItems(); markDirty(); };
+const poruka = (t, ok) => { $("status").textContent = t; $("status").className = "status " + (ok ? "ok" : "dirty"); };
+const citaj = () => { try { return JSON.parse(localStorage.getItem(LSV) || "{}"); } catch (_) { return {}; } };
+function popisVar(aktivna) { const s = $("var"), V = citaj(); s.textContent = "";
+  const a = document.createElement("option"); a.value = ""; a.textContent = Object.keys(V).length ? "Otvori varijantu…" : "Još nema spremljenih varijanti"; s.append(a);
+  Object.keys(V).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = k; s.append(o); }); s.value = aktivna || ""; $("vdel").disabled = !s.value; }
+$("save").onclick = () => {
+  const V = citaj(); let k = 1; while (V["Varijanta " + k]) k++;
+  const ime = (prompt("Naziv varijante:", $("var").value || "Varijanta " + k) || "").trim(); if (!ime) return;
+  if (V[ime] && ime !== $("var").value && !confirm(`Varijanta „${ime}“ već postoji. Zamijeniti je?`)) return;
+  V[ime] = stanje(); try { localStorage.setItem(LSV, JSON.stringify(V)); dirty = false; popisVar(ime); poruka(`Spremljeno: ${ime} (u ovom pregledniku).`, 1); } catch (_) { poruka("Preglednik ne dopušta spremanje. Koristi „Spremi u datoteku“."); }
+};
+$("var").onchange = e => { const k = e.target.value; $("vdel").disabled = !k; if (!k) return; pushUndo(); selId = null; sel = new Set(); apply(citaj()[k]); markDirty(); dirty = false; poruka(`Otvoreno: ${k}.`, 1); };
+$("vdel").onclick = () => { const k = $("var").value; if (!k || !confirm(`Obrisati varijantu „${k}“?`)) return; const V = citaj(); delete V[k]; localStorage.setItem(LSV, JSON.stringify(V)); popisVar(); poruka(`Obrisano: ${k}.`, 1); };
+function preuzmi(blob, ime) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ime; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+const ime = () => "Ankora raspored" + ($("var").value ? " - " + $("var").value.replace(/[\\/:*?"<>|]/g, "") : "");
+$("izvoz").onclick = () => { preuzmi(new Blob([JSON.stringify(stanje(), null, 1)], {type: "application/json"}), ime() + ".json"); poruka("Datoteka je u mapi Preuzimanja.", 1); };
+$("uvoz").onclick = () => $("dat").click();
+$("dat").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { const st = JSON.parse(await f.text()); if (!Array.isArray(st.items)) throw 0; pushUndo(); selId = null; sel = new Set(); apply(st); markDirty(); poruka(`Učitano: ${f.name}`, 1); } catch (_) { poruka("To nije datoteka rasporeda iz ovog alata."); } };
+$("slika").onclick = () => {
+  const k = svg.cloneNode(true), O = [svg, ...svg.querySelectorAll("*")], N = [k, ...k.querySelectorAll("*")];
+  O.forEach((o, i) => { const c = getComputedStyle(o); N[i].setAttribute("style", ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-dasharray", "opacity", "font-family", "font-size", "font-weight", "text-anchor", "dominant-baseline", "paint-order", "letter-spacing"].map(p => p + ":" + c.getPropertyValue(p).replace(/"/g, "'")).join(";")); });
+  const W = 2400, H = Math.round(W * view.h / view.w); k.setAttribute("xmlns", NS); k.setAttribute("width", W); k.setAttribute("height", H);
+  const im = new Image(), boja = getComputedStyle($("stage")).backgroundColor;
+  im.onload = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"); x.fillStyle = boja; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0); c.toBlob(b => { preuzmi(b, ime() + ".png"); poruka("Slika je u mapi Preuzimanja.", 1); }); };
+  im.onerror = () => poruka("Slika nije napravljena."); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(k));
+};
+["o-ime", "o-raz"].forEach(k => $(k).onchange = place);
+
+// ---------- pokretanje
+buildStatic(); buildItems();
+if (Object.keys(SOBE).includes(location.hash.slice(1))) {          // link s #pekara ili #prep otvara tu prostoriju
+  curRoom = location.hash.slice(1); ["kuhinje", "prep", "pekara", "praona", "hladnjaca"].forEach(j => $("v-" + j).setAttribute("aria-pressed", j === curRoom));
+}
+popisVar(); fit(curRoom); paleta();
+window.addEventListener("resize", () => fit(curRoom));
+try { const loc = JSON.parse(localStorage.getItem(LS) || "null"); if (loc) { apply(loc); poruka("Vraćen je zadnji raspored iz ovog preglednika.", 1); } } catch (_) {}
+})();
+</script>
+</body>
+</html>
